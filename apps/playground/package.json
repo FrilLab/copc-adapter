@@ -16,7 +16,7 @@
     "@frillab/copc-adapter": "0.8.0",
     "@playwright/test": "^1.65.2",
     "@types/three": "^0.186.0",
-    "cesium": "^1.148.0",
+    "cesium": "^1.148.1",
     "three": "^0.186.0",
     "typescript": "~7.0.2",
     "vite": "^8.4.1",
