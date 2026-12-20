@@ -127,17 +127,37 @@ const SECTION_ORDER: readonly SchemaSection[] = [
   "interaction",
 ];
 
-function supportedAcrossRenderers(
+/**
+ * Find a supported mount context, including options exposed by a different
+ * selectable backend. Controls are mounted once; refresh controls visibility
+ * using the active configuration.
+ */
+function getOptionMountContext(
   context: CapabilityContext,
+  option: SchemaOption,
   schema: readonly SchemaOption[],
-): readonly SchemaOption[] {
-  const ids = new Set<string>();
-  for (const renderer of ["cesium", "three"] as const) {
-    for (const option of getSupportedOptions({ ...context, renderer }, schema)) {
-      ids.add(option.id);
+): CapabilityContext | undefined {
+  const supportsOption = (candidate: CapabilityContext): boolean =>
+    getSupportedOptions(candidate, schema).some(({ id }) => id === option.id);
+  const backendOption = schema.find(({ id }) => id === "adapter.backend");
+  const renderers = [
+    context.renderer,
+    ...option.renderers.filter((renderer) => renderer !== context.renderer),
+  ];
+
+  for (const renderer of renderers) {
+    const candidate = { ...context, renderer };
+    if (supportsOption(candidate)) return candidate;
+    if (!option.backendCapabilities || !backendOption) continue;
+    for (const { value: backend } of getAvailableChoices(backendOption, candidate, schema)) {
+      const backendContext = {
+        ...candidate,
+        values: { ...candidate.values, "adapter.backend": backend },
+      };
+      if (supportsOption(backendContext)) return backendContext;
     }
   }
-  return schema.filter(({ id }) => ids.has(id));
+  return undefined;
 }
 
 function supportedOnAnyRenderer(
@@ -448,13 +468,11 @@ export function mountSchemaOptionPanel(options: SchemaOptionPanelOptions): Schem
     options.onValidationChange?.();
   };
 
-  const supported = supportedAcrossRenderers(context, schema);
-  const displayOptions = schema.filter((option) =>
-    supported.some(({ id }) => id === option.id) || option.packageUnavailableMessage,
-  );
-  for (const option of displayOptions) {
+  for (const option of schema) {
     if (excludedOptionIds.has(option.id)) continue;
     if (!sectionSet.has(option.section)) continue;
+    const controlContext = getOptionMountContext(context, option, schema);
+    if (!controlContext && !option.packageUnavailableMessage) continue;
     let section = sections.get(option.section);
     if (!section) {
       section = element("details", "schema-control-section");
@@ -466,7 +484,7 @@ export function mountSchemaOptionPanel(options: SchemaOptionPanelOptions): Schem
       sections.set(option.section, section);
     }
 
-    if (!supportedOnAnyRenderer(context, option, schema)) {
+    if (!controlContext) {
       const wrapper = element("div", "schema-option schema-option--unavailable");
       wrapper.dataset.optionId = option.id;
       const label = element("strong", "schema-option__label");
@@ -480,14 +498,6 @@ export function mountSchemaOptionPanel(options: SchemaOptionPanelOptions): Schem
     }
 
     let control: MountedOption;
-    const controlContext = option.renderers.includes(context.renderer) &&
-      getSupportedOptions(context, schema).some(({ id }) => id === option.id)
-      ? context
-      : option.renderers
-        .map((renderer) => ({ ...context, renderer }))
-        .find((candidate) =>
-          getSupportedOptions(candidate, schema).some(({ id }) => id === option.id),
-        ) ?? context;
     const choices = getAvailableChoices(option, controlContext, schema);
     try {
       control = mountGenericOption(

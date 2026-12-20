@@ -517,7 +517,9 @@ When deploying a browser bundle, preserve the generated
 through `worker-src` and permit WebAssembly compilation. When the browser
 does not provide Worker support, Rust/WASM decodes on the main thread. Worker
 startup, WASM loading or compilation, and unsupported input failures surface
-as structured errors without switching to JavaScript.
+as structured errors without switching to JavaScript. The compatibility backend
+also uses the packaged WASM module for interleaving decoded coordinates, so
+selecting `copc-js` does not bypass a missing WASM asset.
 
 Rust groups node decoding, CRS transformation, ECEF preparation, and
 statistics in one job. First load pays WASM compilation and initialization

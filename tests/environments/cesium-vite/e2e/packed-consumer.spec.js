@@ -137,7 +137,7 @@ async function loadRustPage(page, query = "?mode=rgb") {
   };
 }
 
-test("the default Rust backend surfaces a missing WASM asset and JavaScript remains selectable", async ({ page }) => {
+test("the default Rust backend surfaces a missing WASM asset and JavaScript works after asset restoration", async ({ page }) => {
   await page.addInitScript(() => {
     if (!new URLSearchParams(location.search).has("backend")) {
       Object.defineProperty(window, "Worker", { configurable: true, value: undefined });
@@ -152,6 +152,9 @@ test("the default Rust backend surfaces a missing WASM asset and JavaScript rema
     lastError: expect.stringMatching(/CopcBackendError.*wasm/iu),
   });
 
+  // copc-js also uses the packaged WASM for interleaving decoded coordinates.
+  // Restore the shared asset before testing explicit compatibility selection.
+  await page.unroute(rustAsset);
   await page.goto("/?backend=copc-js");
   await expect.poll(() => state(page)).toMatchObject({
     backend: "copc-js",

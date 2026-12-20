@@ -17,6 +17,8 @@ test("uses released Rust/WASM to load a local COPC file in both renderers", asyn
   await page.getByRole("radio", { name: "Three.js" }).click();
   await page.getByRole("button", { name: "Apply changes" }).click();
   await expect(page.locator("#viewer-heading")).toHaveText("Three.js", { timeout: 45_000 });
+  await expect(page.locator("#source-status")).toHaveText("Loaded autzen.copc.laz");
+  await expect(page.locator("#metadata-renderer")).toHaveText("Three.js");
   await expect(page.locator("#metadata-backend")).toHaveText("rust");
   await expect(page.locator("#integration-example")).toContainText("CopcThreeLayer");
   await expect(page.locator("#integration-example")).toContainText("backend: 'rust'");
@@ -1245,8 +1247,13 @@ test("Extra Dimensions configures copc-js before the Playground layer is created
   await page.evaluate(() => (window as Window & { __COPC_PLAYGROUND_TEST__?: PlaygroundTestHooks }).__COPC_PLAYGROUND_TEST__?.useCameraResetLayerMock());
   await page.locator('details[data-section="attributes"] > summary').click();
   const extraDimensions = page.getByRole("textbox", { name: "Extra Dimensions" });
-  await expect(extraDimensions).toHaveCount(0);
+  await expect(extraDimensions).toBeHidden();
   await page.getByRole("radio", { name: "JavaScript" }).click();
+  await expect(extraDimensions).toBeVisible();
+  await page.getByRole("radio", { name: "Rust / WASM" }).click();
+  await expect(extraDimensions).toBeHidden();
+  await page.getByRole("radio", { name: "JavaScript" }).click();
+  await expect(extraDimensions).toBeVisible();
   await extraDimensions.fill("gps-time, leg_id");
   await extraDimensions.dispatchEvent("change");
 
