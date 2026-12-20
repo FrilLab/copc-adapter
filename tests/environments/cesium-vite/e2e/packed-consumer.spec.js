@@ -139,7 +139,9 @@ async function loadRustPage(page, query = "?mode=rgb") {
 
 test("the default Rust backend surfaces a missing WASM asset and JavaScript remains selectable", async ({ page }) => {
   await page.addInitScript(() => {
-    Object.defineProperty(window, "Worker", { configurable: true, value: undefined });
+    if (!new URLSearchParams(location.search).has("backend")) {
+      Object.defineProperty(window, "Worker", { configurable: true, value: undefined });
+    }
   });
   const rustAsset = /copc_adapter_wasm[^/]*\.wasm/u;
   await page.route(rustAsset, (route) => route.abort());
