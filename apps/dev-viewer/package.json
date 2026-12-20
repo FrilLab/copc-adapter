@@ -29,14 +29,14 @@
   },
   "devDependencies": {
     "@frillab/copc-adapter": "file:../../packages/adapter",
-    "@playwright/test": "^1.65.2",
-    "@types/node": "^26.6.11",
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^26.6.12",
     "@types/three": "^0.186.0",
     "cesium": "^1.148.1",
     "three": "^0.186.0",
-    "tsx": "^4.23.13",
+    "tsx": "^4.23.16",
     "typescript": "~7.0.2",
-    "vite": "^8.4.1",
+    "vite": "^8.4.4",
     "vite-plugin-cesium": "^1.2.23"
   },
   "allowScripts": {
