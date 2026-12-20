@@ -18,7 +18,7 @@ const layer = new CopcCesiumLayer({
 });
 ```
 
-표시 옵션을 생략하면 3픽셀 고정 cyan, `copc-js` backend와 현재 streaming 기본값을
+표시 옵션을 생략하면 3픽셀 고정 cyan, Rust/WASM backend와 현재 streaming 기본값을
 사용합니다. `url`에는 HTTP(S) URL 외에 브라우저 `File` 또는 `Blob`도 전달할 수
 있으며, 필요한 구간만 브라우저 안에서 읽습니다. 자세한 기본값과 precedence는
 [Public API](../API)의 defaults matrix를 참고하세요.
@@ -531,20 +531,26 @@ hierarchy page request와 cache 상태를 확인할 때 사용합니다.
 
 ## Backend
 
-기본 production backend는 `copc-js`입니다.
-
-Rust/WASM 경로를 명시적으로 선택하려면:
+Core, Cesium, Three.js와 source/context API는 `backend`를 생략하면 Rust/WASM을 선택합니다.
+전환 기간에 기존 JavaScript 동작을 유지하려면 `backend: 'copc-js'`를 명시하세요.
+`backend: 'rust'`와 사용자 정의 `CopcBackend` 객체도 계속 사용할 수 있습니다.
 
 ```ts
 const layer = new CopcCesiumLayer({
   url,
-  backend: 'rust',
+  backend: 'copc-js',
 });
 ```
 
-Rust backend는 브라우저 Worker를 사용할 수 있는 환경에서 bounded Worker pool을 통해 node decode와 point preparation을 수행합니다.
+브라우저 배포에서는 패키지의 WASM 파일을 `application/wasm`으로 제공하고,
+CSP에서 Worker의 `data:` 부트스트랩과 WebAssembly 컴파일을 허용해야 합니다.
+Worker를 사용할 수 있으면 node decode와 point preparation을 메인 스레드 밖에서 수행합니다.
+Worker가 없는 환경에서는 메인 스레드에서 Rust/WASM으로 실행하며, 초기 컴파일과 decode 비용이 발생할 수 있습니다.
+WASM, Worker 또는 Rust backend 오류는 구조화된 오류로 전달되며 JavaScript로 자동 전환하지 않습니다.
 
-Rust backend가 실패했다고 해서 자동으로 `copc-js`로 조용히 바뀌지 않습니다.
+Playground의 npm 0.8.0 패키지는 JavaScript가 기본값이므로 앱에서 Rust를 명시적으로 선택합니다.
+npm 0.8.0 Playground에서 Extra Bytes가 필요하면 **JavaScript**를 선택하세요.
+[배포 및 마이그레이션](../api/core.md#rustwasm-default-and-migration)
 
 ## source probe
 

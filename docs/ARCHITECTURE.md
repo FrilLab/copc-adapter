@@ -33,17 +33,16 @@ See [workspace development](monorepo-development.md).
 
 ### Current Adapter architecture
 
-The current implementation has a project-owned backend boundary with two
-production choices. `copc-js` is the default. Rust/WASM is an explicit opt-in
-backend whose browser point decoding uses a bounded worker path when workers
-are available.
+The project-owned backend boundary defaults to Rust/WASM, whose browser point
+decoding uses a bounded Worker pool when Workers are available. Callers can
+explicitly select `copc-js` or inject their own backend.
 
 ```text
 Browser-readable COPC URL
         ↓
 HTTP Range / project-owned RandomAccessByteSource
         ↓
-CopcJsBackend (default) or RustCopcBackend (opt-in)
+RustCopcBackend (default) or an explicit backend
         ↓
 metadata / hierarchy / project-owned point buffers
         ↓
@@ -91,7 +90,7 @@ renderer adapter
   overscan, hard-cap, and hysteresis policy.
 - The `copc-js` path uses the project WKT parsing helpers and `proj4js` where a
   projected CRS is present, then computes WGS84 ECEF/world coordinates in
-  TypeScript. The opt-in Rust path performs decode, CRS, ECEF preparation, and
+  TypeScript. The Rust path performs decode, CRS, ECEF preparation, and
   point reductions in one Worker job. Both paths return the same
   `PreparedPointData` contract, retaining source, WGS84 geographic, and WGS84
   ECEF values as `Float64Array`s.
@@ -135,17 +134,15 @@ preparation path on the main thread. This is an environment capability path,
 not a retry through `copc-js`; Worker failures are surfaced as backend errors.
 Neither backend moves Cesium rendering or camera controls into a Worker.
 
-The designated-task validation path is the public Cesium entrypoint with an
-explicit `backend: 'rust'` selection, exercised from a packed external Vite
-consumer. This selects the Worker-isolated Rust decode/preparation path without
-changing the default (`copc-js`) or removing either backend. The Autzen
+The packed external Vite consumers exercise the public Rust/WASM default
+including Worker decode and preparation. The earlier explicit Rust selection
+was used to measure the Autzen
 camera-input and Worker diagnostics run is recorded in
 [`issue-208-worker-responsiveness.md`](benchmarks/issue-208-worker-responsiveness.md).
 
-`copc-js` remains the default backend and uses the TypeScript reference
-preparation path. The opt-in Rust backend uses the fused Rust preparation path;
-its failure is reported to the caller and is not silently retried through the
-TypeScript transform path.
+The explicit `copc-js` backend uses the TypeScript reference preparation path.
+The default uses fused Rust preparation and reports backend failures to the
+caller.
 
 The repository contains `crates/core` and `crates/wasm`. The former
 is the native-testable domain implementation; the latter exposes the existing
@@ -376,7 +373,7 @@ coverage. This is the reference path used by copc-js and injected decoders.
 
 ### Rust CRS path
 
-The Rust processing pipeline used by the opt-in prepared-point path is:
+The Rust prepared-point pipeline is:
 
 ```text
 COPC/source coordinates

@@ -295,7 +295,7 @@ export function transitionRendererOptionValues(
  * layer stays independent from npm/workspace runtime imports.
  */
 export function resolveSchemaBackendSelection(
-  plan: Pick<SchemaApplicationPlan, "constructorOptions" | "specializedOptions">,
+  plan: Pick<SchemaApplicationPlan, "constructorOptions" | "specializedOptions" | "manifest">,
   createBackend: (options: {
     readonly backend: "copc-js" | "rust";
     readonly extraDimensions: unknown;
@@ -308,7 +308,11 @@ export function resolveSchemaBackendSelection(
   if (extraDimensions.apiPath !== "backend.extraDimensions") {
     throw new TypeError("Extra Dimensions requires a backend with Extra Bytes support.");
   }
-  const backend = plan.constructorOptions.backend === "rust" ? "rust" : "copc-js";
+  const backend = plan.constructorOptions.backend ??
+    resolveOptionDefault("adapter.backend", plan.manifest);
+  if (backend !== "rust" && backend !== "copc-js") {
+    throw new TypeError("Extra Dimensions requires a known COPC backend.");
+  }
   return createBackend({ backend, extraDimensions: extraDimensions.value });
 }
 

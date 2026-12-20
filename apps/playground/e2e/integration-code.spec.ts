@@ -602,6 +602,7 @@ test("normalizes share configuration, omits unsafe sources, and copies the visib
   await page.getByRole("button", { name: "Explicit" }).click();
   const visibleCode = await page.locator("#integration-example").textContent();
   expect(visibleCode).toContain("url: sourceFile");
+  expect(visibleCode).toContain("backend: 'rust'");
   await page.getByRole("button", { name: "Copy code" }).click();
   await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
   expect(await page.evaluate(() => (window as Window & { __getCopiedText?: () => string }).__getCopiedText?.())).toBe(visibleCode);
@@ -617,7 +618,7 @@ test("normalizes share configuration, omits unsafe sources, and copies the visib
   expect(shareLink).not.toContain("sourceUrl=");
   expect(shareLink).toContain("renderer=cesium");
 
-  await page.getByRole("radiogroup", { name: "COPC backend" }).getByRole("radio", { name: "Rust / WASM" }).click();
+  await page.getByRole("radiogroup", { name: "COPC backend" }).getByRole("radio", { name: "JavaScript" }).click();
   await expect(page.locator("#source-status")).toHaveText("Loaded copy-test.copc.laz");
   await expect(page.getByRole("button", { name: "Apply changes" })).toBeEnabled();
   await page.getByRole("button", { name: "Apply changes" }).click();
@@ -630,11 +631,11 @@ test("normalizes share configuration, omits unsafe sources, and copies the visib
   await expect(page.locator("#source-status")).toHaveText("Loaded copy-test.copc.laz");
   await page.locator("#copy-share-link").click();
   const configuredShareLink = await page.evaluate(() => (window as Window & { __getCopiedText?: () => string }).__getCopiedText?.());
-  expect(configuredShareLink).toContain("backend=rust");
+  expect(configuredShareLink).toContain("backend=copc-js");
   expect(configuredShareLink).toContain("pointSize=7");
 
   await page.goto(configuredShareLink!);
-  await expect(page.getByRole("radiogroup", { name: "COPC backend" }).getByRole("radio", { name: "Rust / WASM" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("radiogroup", { name: "COPC backend" }).getByRole("radio", { name: "JavaScript" })).toHaveAttribute("aria-checked", "true");
   await expect(page.getByRole("slider", { name: "Point size" })).toHaveValue("7");
   await expect(page.locator("#source-status")).toHaveText("Waiting for a source");
 });

@@ -62,7 +62,7 @@ export type CopcThreeLayerOptions = {
   maxRenderedPoints?: number;
   /** Overrides for shared streaming limits; top-level maxRenderedPoints takes precedence over this compatibility field. */
   streaming?: Partial<StreamingSelectionOptions>;
-  /** Defaults to stable `copc-js`; `rust` is explicit opt-in. */
+  /** Defaults to Rust/WASM. Specify `copc-js` or a custom backend explicitly. */
   backend?: CopcBackendSelection;
   /** Decoder used to convert point-data views into project point buffers. */
   decoder?: import("../../core/copc/points/types").CopcPointDecoder;

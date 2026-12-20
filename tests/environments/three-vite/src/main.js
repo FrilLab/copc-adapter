@@ -54,7 +54,6 @@ scene.add(applicationObject);
 
 const layer = new CopcThreeLayer({
   url: "/samples/autzen.copc.laz",
-  backend: "rust",
   coordinateCacheLayout: "E",
   maxRenderedPoints: 250_000,
   maxPointCacheBytes: 256 * 1024 * 1024,

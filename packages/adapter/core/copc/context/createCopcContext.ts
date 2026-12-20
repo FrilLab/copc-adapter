@@ -553,10 +553,10 @@ export class CopcContext implements CopcSource, CopcConservativeNodeSource {
     return !this.closed && generation === this.sourceGeneration;
   }
 
-  /** Open a source with the selected backend and immutable transform options. */
+  /** Open a source with immutable transform options. The backend defaults to Rust/WASM. */
   static async create(
     source: CopcInputSource,
-    backend: CopcBackendSelection = "copc-js",
+    backend?: CopcBackendSelection,
     options: CopcContextOptions = {},
   ): Promise<CopcContext> {
     const lifecycleController = new AbortController();
@@ -868,19 +868,19 @@ function assertNodeKey(nodeKey: string): void {
 
 export type CopcContextInput = CopcInputSource | CopcSource;
 
-/** Open an HTTP, File/Blob, or random-access source using the selected backend. */
+/** Open an HTTP, File/Blob, or random-access source. The backend defaults to Rust/WASM. */
 export async function createCopcContext(
   source: CopcInputSource,
-  backend: CopcBackendSelection = "copc-js",
+  backend?: CopcBackendSelection,
   options: CopcContextOptions = {},
 ): Promise<CopcContext> {
   return CopcContext.create(source, backend, options);
 }
 
-/** Resolve an input source to a context or reuse an already-open project source. */
+/** Open an input with the selected backend (Rust/WASM by default) or reuse an open source. */
 export async function resolveCopcContext(
   input: CopcContextInput,
-  backend: CopcBackendSelection = "copc-js",
+  backend?: CopcBackendSelection,
 ): Promise<CopcSource> {
   if (
     typeof input === "string" ||

@@ -100,8 +100,8 @@ packages/adapter/core/copc/backend/
 
 현재 두 production 선택지가 있습니다.
 
-- `copc-js`
-- `rust`
+- `rust` 기본 Rust/WASM backend
+- `copc-js` 명시적으로 선택하는 JavaScript 호환 backend
 
 두 backend가 외부 renderer에 서로 다른 데이터 계약을 노출하지 않도록 project-owned 타입 경계를 유지하는 것이 중요합니다.
 

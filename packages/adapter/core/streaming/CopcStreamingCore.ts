@@ -148,7 +148,7 @@ export type CopcStreamingControllerOptions = {
   streaming?: Partial<StreamingSelectionOptions>;
   /** Canonical rendered-point workload budget; overrides streaming.maxRenderedPoints. Defaults to 250,000. */
   maxRenderedPoints?: number;
-  /** Stable `copc-js` by default, Rust or a test backend by explicit choice. */
+  /** Defaults to Rust/WASM. Specify `copc-js` or a custom backend explicitly. */
   backend?: CopcBackendSelection;
   /** Manual additive correction in metres applied to ellipsoidal point height. Defaults to 0. */
   heightOffsetMeters?: number;

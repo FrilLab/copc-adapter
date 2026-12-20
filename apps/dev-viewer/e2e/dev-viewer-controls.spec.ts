@@ -96,7 +96,9 @@ test("switches renderer and backend, applies controls, and inspects a Three poin
   page,
 }) => {
   test.setTimeout(240_000);
-  await page.goto("/");
+  // Start on the compatibility backend so the later Rust selection is a real
+  // backend replacement, independently of the workspace default.
+  await page.goto("/?backend=copc-js");
   await page
     .locator(".dev-control-section")
     .filter({ has: page.getByText("Camera presets", { exact: true }) })
@@ -109,7 +111,13 @@ test("switches renderer and backend, applies controls, and inspects a Three poin
   const backendGroup = page.getByRole("radiogroup", { name: "COPC backend" });
   await expect(rendererGroup).toBeVisible();
   await expect(backendGroup).toBeVisible();
+  await expect(
+    backendGroup.getByRole("radio", { name: "JavaScript" }),
+  ).toHaveAttribute("aria-checked", "true");
   await expect(page.locator("#source-status")).toContainText("Ready");
+  await expect
+    .poll(() => page.evaluate(() => window.__COPC_DEV_VIEWER__?.getSnapshot()?.backend))
+    .toBe("copc-js");
   await expect(
     page.getByRole("radiogroup", { name: "Camera presets" }),
   ).toHaveCount(1);

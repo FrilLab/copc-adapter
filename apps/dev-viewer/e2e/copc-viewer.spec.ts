@@ -110,7 +110,7 @@ async function getCompletedDebugState(
   return getCompletedStreamingState(() => getDebugState(page));
 }
 
-test("streams a COPC sample through the opt-in Rust backend in a real Cesium scene", async ({
+test("streams a COPC sample through the default Rust backend in a real Cesium scene", async ({
   page,
 }) => {
   const pageErrors: Error[] = [];
@@ -118,7 +118,7 @@ test("streams a COPC sample through the opt-in Rust backend in a real Cesium sce
     pageErrors.push(error);
   });
 
-  await page.goto("/?backend=rust");
+  await page.goto("/");
 
   await expect
     .poll(() => getDebugState(page))

@@ -22,7 +22,7 @@ layer.show = false; // hide this layer's primitives only
 layer.show = true;
 ```
 
-This uses the current defaults: fixed cyan points at 3 pixels, the `copc-js`
+This uses the current defaults: fixed cyan points at 3 pixels, the Rust/WASM
 backend, all standard point attributes for synchronous restyling, and the
 shared streaming limits. `url` also accepts a browser `File` or `Blob`; local
 sources are read in slices and are not uploaded.

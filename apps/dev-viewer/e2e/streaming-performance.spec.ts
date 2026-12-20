@@ -857,6 +857,11 @@ test("records first-visible startup latency on Autzen", async ({ browser }) => {
   );
   test.setTimeout(600_000);
 
+  const requestedBackend = process.env.COPC_FIRST_VISIBLE_BACKEND;
+  if (requestedBackend !== undefined && requestedBackend !== "copc-js" && requestedBackend !== "rust") {
+    throw new Error("COPC_FIRST_VISIBLE_BACKEND must be copc-js or rust.");
+  }
+  const backendQuery = requestedBackend ? `&backend=${requestedBackend}` : "";
   const repetitions = 5;
   const browserCdp = await browser.newBrowserCDPSession();
   const baseUrl = `http://127.0.0.1:${process.env.PLAYWRIGHT_TEST_PORT ?? "4173"}`;
@@ -912,7 +917,7 @@ test("records first-visible startup latency on Autzen", async ({ browser }) => {
     });
     await page.addInitScript(installStartupInstrumentation);
     await page.goto(
-      `${baseUrl}/?backend=rust&cameraPreset=overview&debugPanel=false`,
+      `${baseUrl}/?cameraPreset=overview&debugPanel=false${backendQuery}`,
       { waitUntil: "domcontentloaded" },
     );
     await page.waitForFunction(
@@ -922,6 +927,7 @@ test("records first-visible startup latency on Autzen", async ({ browser }) => {
     );
 
     const beforeInteraction = await getState(page);
+    expect(beforeInteraction.backend).toBe(requestedBackend ?? "rust");
     const canvas = page.locator("#cesium-container canvas").first();
     const bounds = await canvas.boundingBox();
     expect(bounds, "Cesium canvas must be available for the camera check").not.toBeNull();
@@ -1444,6 +1450,7 @@ test("records first-visible startup latency on Autzen", async ({ browser }) => {
   console.log(
     `[COPC_FIRST_VISIBLE_BENCHMARK] ${JSON.stringify({
       dataset: "Autzen Stadium; 81,123,042 bytes; 10,653,336 points",
+      backend: requestedBackend ?? "rust",
       network: "40 ms RTT; 50 Mbit/s down; 10 Mbit/s up; local HTTP 206 Range server",
       hardware: "Playwright Chromium; 1280x720; renderer recorded per run",
       timingOrigin: "first COPC HTTP Range request",

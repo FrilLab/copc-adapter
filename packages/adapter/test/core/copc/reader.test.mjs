@@ -1105,7 +1105,7 @@ test("CopcCesiumLayer snapshot exposes lifecycle and dataset info", () => {
     streamingUpdateCount: 0,
     datasetUrl: "/samples/autzen.copc.laz",
     attached: false,
-    backend: "copc-js",
+    backend: "rust",
     performance: {
       updateDurationMs: 0,
       nodeSelectionMs: 0,

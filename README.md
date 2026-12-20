@@ -217,7 +217,7 @@ for its contract and limits.
 - Coverage-safe asynchronous coarse/fine renderer transitions
 - CesiumJS rendering through a caller-owned `Viewer`
 - Three.js rendering through a caller-owned scene and render loop
-- Stable `copc-js` backend and opt-in Rust/WASM backend
+- Default Rust/WASM backend and explicit `copc-js` compatibility backend
 - Fixed, RGB, elevation, intensity, classification, and numeric dimension styling
 - Typed TypeScript API and explicit layer lifecycle
 - Public point picking with a compact node/index identity and demo inspector
@@ -422,14 +422,26 @@ diagnostic request.
 
 ## Rust / WASM Backend
 
-`copc-js` is the stable default backend. Rust/WASM is opt-in and experimental:
+Core, Cesium, Three.js, and source/context helpers select Rust/WASM when
+`backend` is omitted. The transition retains explicit `backend: 'rust'`,
+`backend: 'copc-js'`, and injected `CopcBackend` objects.
+
+Use the JavaScript backend explicitly to reproduce behavior from earlier
+releases or to diagnose a Rust compatibility issue.
 
 ```ts
 const layer = new CopcCesiumLayer({
   url: 'https://example.com/data.copc.laz',
-  backend: 'rust',
+  backend: 'copc-js',
 });
 ```
+
+Browser builds must serve the packaged WASM and keep the generated Worker
+bootstrap usable under the site's CSP. See
+[deployment and migration](docs/api/core.md#rustwasm-default-and-migration).
+Worker-capable browsers move point decoding and preparation off the main
+thread. A browser without Worker support still runs Rust/WASM on the main
+thread and can experience longer main-thread stalls.
 
 Both backends use the same public layer, renderer-neutral streaming, and
 prepared-point contract. Rust/WASM does not create or own a viewer or scene.
@@ -455,8 +467,8 @@ the corrected display position.
 ## Architecture
 
 COPC Adapter has a shared browser streaming core and thin renderer adapters.
-The current implementation uses `copc-js` by default and an opt-in Rust/WASM
-backend. TypeScript owns browser Range I/O, view/LoD policy, and the copc-js
+The current implementation uses Rust/WASM by default and retains an explicit
+`copc-js` backend. TypeScript owns browser Range I/O, view/LoD policy, and the copc-js
 reference preparation path; Rust streaming uses its fused decode/CRS/ECEF
 preparation result. CesiumJS and Three.js consume the shared prepared data
 while the application retains ownership of its viewer or scene.

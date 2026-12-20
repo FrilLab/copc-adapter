@@ -38,7 +38,7 @@ usable default.
 | Setting | Public type and requiredness | Effective default | Core | Cesium | Three | Resolution, impact, and disposition |
 | --- | --- | --- | --- | --- | --- | --- |
 | `url` | `CopcInputSource`, required | Required | Yes | Yes | Yes | Accepts a URL, browser `Blob`/`File`, or `RandomAccessByteSource`. A local source must still contain COPC hierarchy metadata; ordinary LAS/LAZ is unsupported. Keep. |
-| `backend` | `CopcBackendSelection`, optional | `copc-js` | Yes | Yes | Yes | `rust` is explicit opt-in; a selected backend failure is surfaced without silent fallback. Custom backends remain supported. Keep and document. |
+| `backend` | `CopcBackendSelection`, optional | `rust` | Yes | Yes | Yes | Explicit `copc-js` and injected backends are supported. Backend failures are surfaced to the caller. |
 | `decoder` | `CopcPointDecoder`, optional | Built-in WASM decoder only when a source returns point views instead of direct buffers | Yes | Yes | Yes | Direct-buffer backends can bypass the decoder. An injected decoder is used for view-backed sources. Keep advanced. |
 | `pointFields` | `CopcPointFieldSelection`, optional | `position` in Core; see `attributeLoading` in Cesium | Yes | Yes | No | Core callers and Cesium can request standard `rgb`, `intensity`, and `classification` fields. In Cesium required mode these fields are retained alongside the initial style requirements. Three requests fields required by `colorMode`. Extra dimensions remain separately explicit. |
 | `colorMode` | `CopcColorMode`, optional | `fixed` (cyan fallback) | No | Yes | Yes | Other modes are `elevation`, `rgb`, `intensity`, `classification`, and `dimension`. Dimension mode requires a `dimension` style below. Keep. |
@@ -148,7 +148,7 @@ defaults; references point to their detailed contract and example below.
 | `CopcHierarchyPageLoadOptions` (root, `/cesium`) | Optional `performanceObserver?: CopcPerformanceObserver \| null`; `undefined` inherits the source observer and `null` suppresses it. | Core hierarchy boundary; Three consumers can use source-wide diagnostics | Per-page diagnostic routing only. See [Backend and point contracts](#backend-and-point-contracts). | Keep. |
 | `RangeReadOptions` (root, `/cesium`, `/three`) | Optional `signal?: AbortSignal`; omitted means no per-read cancellation override. | Shared source boundary | Cancels only that read; shared cached source work can remain reusable. See [Direct source utilities](#direct-source-utilities). | Keep. |
 | `CopcJsBackendOptions` (root, `/cesium`, `/three`) | Optional `extraDimensions?: CopcExtraDimensionSelection`; omitted means no nonstandard dimensions are read. | All entrypoints; only `copc-js` | Extra decoded dimensions increase retained point-cache memory. See [Extra schema dimensions](#extra-schema-dimensions). | Keep opt-in. |
-| `RustCopcBackendOptions` (root, `/cesium`, `/three`) | Optional `createByteSource?: RustByteSourceFactory` and `extraDimensions?: CopcExtraDimensionSelection`; omitted uses built-in source handling and reads no nonstandard dimensions. | All entrypoints; only explicit `rust` | Source bridge plus opt-in field selection. There is no silent backend fallback. See [Backend and point contracts](#backend-and-point-contracts) and [Extra schema dimensions](#extra-schema-dimensions). | Keep opt-in. |
+| `RustCopcBackendOptions` (root, `/cesium`, `/three`) | Optional `createByteSource?: RustByteSourceFactory` and `extraDimensions?: CopcExtraDimensionSelection`; omitted uses built-in source handling and reads no nonstandard dimensions. | All entrypoints via an explicit `RustCopcBackend` object | Source bridge plus opt-in field selection. There is no silent backend fallback. See [Backend and point contracts](#backend-and-point-contracts) and [Extra schema dimensions](#extra-schema-dimensions). | Keep opt-in. |
 | `GtxGeoidGridOptions` (root, `/cesium`, `/three`) | Required `gridId: string`, `sourceVerticalCrs: string`, `targetVerticalCrs: 'EPSG:4979'`, `horizontalCrs: 'EPSG:4326'`, `referenceEllipsoid: 'WGS84'`, `sha256: string`, `valueUnit: VerticalGridValueUnit`, `valueConvention: 'ellipsoidal-minus-orthometric'`, and `noDataValue: number \| null`. Optional `interpolation?: 'bilinear'` defaults to `bilinear`; `maxGridBytes?: number` defaults to `256 MiB` with `512 MiB` hard limit; `requiresMatchedEpoch?: boolean` defaults false; `sourceCoordinateEpoch?: number` and `gridReferenceEpoch?: number` are omitted unless applicable. | Shared coordinate pipeline | Caller assertions are verified against grid bytes and COPC WKT where possible; bad metadata or uncovered samples fail preparation. See [Explicit vertical CRS grid conversion](/api/coordinates#explicit-vertical-crs-grid-conversion). | Keep opt-in. |
 | `NgaEgm2008GridOptions` (root, `/cesium`, `/three`) | Optional `maxGridBytes?: number`, default `256 MiB`, hard limit `512 MiB`. | Shared coordinate pipeline | Resource bound for the pinned NGA grid loader. See [NGA EGM2008 2.5-minute grid](/api/coordinates#nga-egm2008-25-minute-grid). | Keep opt-in. |
 | `TerrainHeightAlignmentOptions` (root, `/cesium`) | Optional `groundConfirmed?: boolean` (defaults false), `terrainSourceId?: string`, `timeoutMs?: number` (defaults to 30 seconds, cap 60 seconds), and `signal?: AbortSignal`. | Cesium only | One-point opt-in diagnostic; no point correction is applied automatically. See [Explicit Cesium Terrain residual estimate](/api/coordinates#explicit-cesium-terrain-residual-estimate). | Keep opt-in. |
@@ -385,7 +385,7 @@ real-source integration are documented in
 
 | Capability | Existing implementation | Public API in 0.8.0 candidate | Scope and limitation |
 | --- | --- | --- | --- |
-| Open HTTP and File/Blob sources | Existing `CopcBackend`, `CopcContext`, and Range sources | `createCopcContext()` returns `CopcNodeSource` from `@frillab/copc-adapter/core` | Built-in `copc-js` and opt-in Rust/WASM backends; caller-owned random access is supported |
+| Open HTTP and File/Blob sources | Existing `CopcBackend`, `CopcContext`, and Range sources | `createCopcContext()` returns `CopcNodeSource` from `@frillab/copc-adapter/core` | Default Rust/WASM and explicit `copc-js` backends; caller-owned random access is supported |
 | Traverse root and lazy hierarchy pages | Existing `CopcSource`, parser, and `HierarchyLoader` | `CopcContext` page methods plus `HierarchyLoader` | Page queries accept a hard `maxPages`; unresolved children remain `childrenComplete: false` |
 | Load one node and select fields | Existing point view, buffer, and prepared paths | `loadPreparedNodeData(node, fields, options)` | Position is required; standard fields report actual availability; named Extra Bytes must be configured at open and may be narrowed per request |
 | Prepare WGS84 ECEF Float64 | Rust fused preparation and existing JS transform pipeline | `CopcPreparedNodeData.pointData` | Returns the A-shaped `PreparedPointData` buffers without Direct layer cache conversion |
@@ -482,9 +482,9 @@ point buffers. It does not expose `copc` or renderer types.
 
 The current backend selection is:
 
-- `copc-js`: the default production backend. It uses the `copc` implementation
+- `copc-js`: the explicitly selected JavaScript compatibility backend. It uses the `copc` implementation
   for metadata, hierarchy, and point-view loading.
-- `rust`: explicit opt-in Rust/WASM processing. The current path uses Rust for
+- `rust`: the default Rust/WASM backend. The current path uses Rust for
   LAS/COPC metadata and hierarchy interpretation plus LAS 1.4 point/LAZ
   decoding and requested-field extraction. Streaming node loads additionally
   use Rust's fused decode/CRS/ECEF prepared-point path. TypeScript retains
@@ -498,6 +498,36 @@ unless the source reports the amount already applied through
 preparation should set that property to the applied value to prevent a second
 correction. Omitting the property means the prepared coordinates have no
 height offset.
+
+### Rust/WASM default and migration
+
+Omitting `backend` on either renderer, the streaming core, or a
+source/context helper selects Rust/WASM. Explicit `backend: 'rust'` and injected
+backend objects keep their existing behavior. To retain the previous default
+during the transition, pass `backend: 'copc-js'` to the layer or streaming core,
+or use `createCopcContext(source, 'copc-js')` for source helpers. Pass the open
+context to metadata, hierarchy, or point helpers and close it when finished.
+Node callers can pass an on-disk file path. Local file reads remain bounded
+by the source's byte and concurrency limits.
+
+When deploying a browser bundle, preserve the generated
+`copc_adapter_wasm.wasm` asset and its package-relative URL. Serve it with
+`Content-Type: application/wasm`. The bundled Rust decode Worker uses a
+`data:` module bootstrap, so a site with a restrictive CSP must allow it
+through `worker-src` and permit WebAssembly compilation. When the browser
+does not provide Worker support, Rust/WASM decodes on the main thread. Worker
+startup, WASM loading or compilation, and unsupported input failures surface
+as structured errors without switching to JavaScript. The compatibility backend
+also uses the packaged WASM module for interleaving decoded coordinates, so
+selecting `copc-js` does not bypass a missing WASM asset.
+
+Rust groups node decoding, CRS transformation, ECEF preparation, and
+statistics in one job. First load pays WASM compilation and initialization
+costs; cached initialization and Worker reuse can change warm-load behavior.
+Both backends use the project's shared range, streaming, and decoded-cache
+policies. Review the supported WKT/CRS matrix when migrating a dataset.
+See the [readiness record](../proposals/issue-468-rust-only-readiness.md)
+and [transition issue](https://github.com/FrilLab/copc-adapter/issues/469).
 
 ### Extra schema dimensions
 
@@ -577,7 +607,7 @@ linear memory is retained by the cache.
 
 The current TypeScript coordinate path uses the project WKT helpers and the
 `proj4js` dependency for applicable projected CRS transformations. The
-Rust/WASM backend remains opt-in and its CRS path covers the validated supported
+default Rust/WASM backend covers the validated supported
 WKT/CRS matrix only; full PROJ or vertical-datum parity is not implied. This
 implementation detail is not a separate public coordinate API.
 

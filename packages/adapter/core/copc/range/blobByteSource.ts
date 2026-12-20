@@ -27,17 +27,22 @@ type PendingBlobRead = {
   settled: boolean;
 };
 
+type SlicedByteSource = {
+  readonly size: number;
+  slice(start: number, end: number): Pick<Blob, "arrayBuffer">;
+};
+
 /** Random-access Blob/File reads; abort signals are checked before and after each non-cancellable slice read. */
 export class BlobByteSource implements RandomAccessByteSource {
   readonly source: string;
-  private readonly blob: Blob;
+  private readonly blob: SlicedByteSource;
   private readonly maxRangeBytes: number;
   private readonly maxConcurrentRangeRequests: number;
   private readonly pendingReads: PendingBlobRead[] = [];
   private activeReads = 0;
 
   constructor(
-    blob: Blob,
+    blob: SlicedByteSource,
     identity?: string,
     options: BlobByteSourceOptions = {},
   ) {

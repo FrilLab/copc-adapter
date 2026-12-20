@@ -582,11 +582,11 @@ test("specialized Extra Dimensions instantiate the host-selected copc-js backend
   }), "copc-js");
 });
 
-test("specialized Extra Dimensions select the Rust backend when configured", () => {
+test("specialized Extra Dimensions follow the workspace default when the backend is omitted", () => {
   const values = validValues({
-    "adapter.backend": "rust",
     "attributes.extraDimensions": ["gps-time"],
   });
+  delete values["adapter.backend"];
   const plan = buildSchemaApplicationPlan(values, workspaceCesiumContext);
   const backend = resolveSchemaBackendSelection(plan, (options) => options);
   assert.deepEqual(backend, { backend: "rust", extraDimensions: ["gps-time"] });

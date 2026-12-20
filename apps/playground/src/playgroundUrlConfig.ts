@@ -6,8 +6,8 @@ import type {
 import {
   getAvailableChoices,
   getOptionDefinition,
-  NPM_0_6_CAPABILITIES,
-  NPM_0_6_MANIFEST,
+  NPM_0_8_0_MANIFEST,
+  PLAYGROUND_0_8_0_RUNTIME_CAPABILITIES,
 } from "../../shared/schema/index.ts";
 import { isPotentiallySensitiveSource } from "./integrationCode.ts";
 import {
@@ -35,9 +35,9 @@ function getOptionChoices<Choice extends string>(
   if (!option) return new Set();
   return new Set(
     getAvailableChoices(option, {
-      manifest: NPM_0_6_MANIFEST,
+      manifest: NPM_0_8_0_MANIFEST,
       renderer: "cesium",
-      runtimeCapabilities: NPM_0_6_CAPABILITIES,
+      runtimeCapabilities: PLAYGROUND_0_8_0_RUNTIME_CAPABILITIES,
     }).map(({ value }) => value as Choice),
   );
 }

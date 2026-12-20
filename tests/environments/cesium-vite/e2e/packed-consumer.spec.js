@@ -58,7 +58,7 @@ async function waitForStableRendering(page) {
   return state(page);
 }
 
-async function loadRustPage(page, query = "?backend=rust&mode=rgb") {
+async function loadRustPage(page, query = "?mode=rgb") {
   const pageErrors = [];
   const consoleErrors = [];
   const requestUrls = [];
@@ -137,7 +137,34 @@ async function loadRustPage(page, query = "?backend=rust&mode=rgb") {
   };
 }
 
-test("validates the packed Rust backend in an external Vite consumer", async ({
+test("the default Rust backend surfaces a missing WASM asset and JavaScript works after asset restoration", async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!new URLSearchParams(location.search).has("backend")) {
+      Object.defineProperty(window, "Worker", { configurable: true, value: undefined });
+    }
+  });
+  const rustAsset = /copc_adapter_wasm[^/]*\.wasm/u;
+  await page.route(rustAsset, (route) => route.abort());
+  await page.goto("/");
+  await expect.poll(() => state(page)).toMatchObject({
+    backend: "rust",
+    renderedPointCount: 0,
+    lastError: expect.stringMatching(/CopcBackendError.*wasm/iu),
+  });
+
+  // copc-js also uses the packaged WASM for interleaving decoded coordinates.
+  // Restore the shared asset before testing explicit compatibility selection.
+  await page.unroute(rustAsset);
+  await page.goto("/?backend=copc-js");
+  await expect.poll(() => state(page)).toMatchObject({
+    backend: "copc-js",
+    lifecycle: "ready",
+  });
+  await expect.poll(async () => (await state(page)).renderedPointCount).toBeGreaterThan(0);
+  expect((await state(page)).lastError).toBeUndefined();
+});
+
+test("validates the default packed Rust backend in an external Vite consumer", async ({
   page,
 }) => {
   const {
