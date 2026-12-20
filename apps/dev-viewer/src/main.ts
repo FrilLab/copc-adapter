@@ -846,9 +846,9 @@ function installDebugAdapter(
 }
 
 function getSelectedBackend(): CopcBackendName {
-  return new URLSearchParams(window.location.search).get("backend") === "rust"
-    ? "rust"
-    : "copc-js";
+  return new URLSearchParams(window.location.search).get("backend") === "copc-js"
+    ? "copc-js"
+    : "rust";
 }
 
 function getLayerOptions(
@@ -937,11 +937,7 @@ function getLayerOptions(
     url: source,
     ...(workbenchOptions ?? {
       colorMode: issueScenario ? "elevation" : "rgb",
-      backend: issueScenario
-        ? params.get("backend") === "copc-js"
-          ? "copc-js"
-          : "rust"
-        : getSelectedBackend(),
+      backend: getSelectedBackend(),
       pointSize: issueScenario ? 2 : 3,
       rangeValidation,
       ...(issueScenario && maxRenderedPoints !== undefined

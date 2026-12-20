@@ -257,17 +257,13 @@ async function loadWasmBinary(): Promise<Uint8Array> {
     return new Uint8Array(await response.arrayBuffer());
   }
 
-  const [{ readFile }, pathModule, urlModule] = await Promise.all([
+  const [{ readFile }, { fileURLToPath }] = await Promise.all([
     import("node:fs/promises"),
-    import("node:path"),
     import("node:url"),
   ]);
-  const modulePath = pathModule.resolve(
-    urlModule.fileURLToPath(
-      new URL("./copc_adapter_wasm.wasm?no-inline", import.meta.url),
-    ),
-  );
-  return new Uint8Array(await readFile(modulePath));
+  // Keep the Node path relative to this module in both source and packed output.
+  const filename = "./copc_adapter_wasm.wasm";
+  return new Uint8Array(await readFile(fileURLToPath(new URL(filename, import.meta.url))));
 }
 
 /**

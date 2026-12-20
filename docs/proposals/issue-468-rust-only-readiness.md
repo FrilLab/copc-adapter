@@ -1,9 +1,12 @@
 # Issue #468: Rust-only COPC readiness and release gates
 
-**Status:** Evidence and CI gates are prepared for maintainer GO/NO-GO review.
-This document does not approve a default-backend change or declare Rust-only
-production readiness. The production default remains `copc-js`; Rust stays
-opt-in.
+**Maintainer decision, 2026-12-20.** GO for the [#469](https://github.com/FrilLab/copc-adapter/issues/469)
+Rust/WASM default transition within the supported contract recorded below. The
+transition retains explicit `copc-js` selection and requires review of #469
+before release. This does not approve publication or removal of `copc-js`.
+
+The evidence below describes the stage 4 workspace, when `copc-js` was still
+the default.
 
 Issue [#468](https://github.com/FrilLab/copc-adapter/issues/468) asks for an
 independent conformance oracle, real-data range and security evidence, packed
@@ -71,7 +74,8 @@ records the validation results.
 
 ## Maintainer decision and limitations
 
-This record supplies release evidence; it does not set the maintainer
-GO/NO-GO. A GO would still need to state which supported contract is
-acceptable for a Rust-only release and whether the documented unsupported
-features are acceptable. No default switch is included here.
+The GO above covers the public contract and limits documented in this record.
+Track the transition implementation, performance comparison, and release review
+in [#469](https://github.com/FrilLab/copc-adapter/issues/469). Removing the
+compatibility backend requires a published Rust-default release and a reviewed
+transition window.

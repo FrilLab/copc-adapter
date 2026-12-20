@@ -514,7 +514,7 @@ test("generates shared Code tab output from applied workspace configuration", as
   );
   expect(shareLink).toMatch(/^https?:\/\//u);
   expect(pageErrors).toEqual([]);
-  expect(shareLink).toContain("backend=copc-js");
+  expect(shareLink).toContain("backend=rust");
   expect(shareLink).toContain("pointSize=7");
   expect(shareLink).toContain("maxNodes=8");
   expect(shareLink).toContain("maxRenderedPoints=50000");

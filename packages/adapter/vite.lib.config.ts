@@ -26,7 +26,7 @@ export default defineConfig({
       fileName: (_format, entryName) => `${entryName}.js`,
     },
     rollupOptions: {
-      external: ["cesium", "three"],
+      external: ["cesium", "three", /^node:/u],
     },
   },
   resolve: {

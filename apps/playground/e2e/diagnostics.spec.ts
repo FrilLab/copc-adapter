@@ -36,9 +36,10 @@ test("diagnostics show unavailable values honestly and follow the replacement la
   await expect(page.locator("#diagnostic-context")).toContainText(
     "first-diagnostics.copc.laz",
   );
+  await expect(page.locator("#diagnostic-context")).toContainText("Rust / WASM");
   await expect(page.locator("#diagnostic-points")).toHaveText("0");
   await expect(page.locator("#diagnostic-worker")).toHaveText(
-    "Not applicable for this backend",
+    "Unavailable in this environment",
   );
   await expect(page.locator("#diagnostic-cache-bytes")).toHaveText("0 B");
 

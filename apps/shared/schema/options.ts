@@ -100,7 +100,10 @@ export const OPTION_SCHEMA = [
     applyMode: "constructor",
     codeGeneration: { kind: "constructor-option" },
     serialization: { kind: "scalar", key: "backend" },
-    defaults: valueDefault("copc-js"),
+    defaults: {
+      ...valueDefault("copc-js"),
+      [WORKSPACE_0_8]: { kind: "value", value: "rust" },
+    },
   },
   {
     id: "rendering.colorMode",

@@ -264,8 +264,10 @@ URL sources. To inspect a URL source before loading a layer, call
 `probeCopcSource(url)`; it performs a bounded prefix probe and returns
 structured Range, CORS-observability, LAS/COPC, and warning fields without
 downloading the whole file. Supported color modes are `fixed`,
-`elevation`, `rgb`, `intensity`, and `classification`. Use
-`backend: 'rust'` to opt into the Rust/WASM path; the default is `copc-js`.
+`elevation`, `rgb`, `intensity`, and `classification`. Rust/WASM is the default. Specify `backend: 'copc-js'`
+for the JavaScript compatibility path. Applications must serve the packaged
+WASM asset and allow the Worker bootstrap in browser deployments. Rust/WASM
+failures are surfaced to the caller.
 
 The layer does not create or destroy the Cesium `Viewer`. Call
 `detachFrom()`, `unload()`, `reload()`, or `destroy()` according to the

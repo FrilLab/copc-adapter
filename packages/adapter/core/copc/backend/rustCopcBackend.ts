@@ -29,6 +29,7 @@ import type {
 import type { CopcPerformanceObserver } from "../performance";
 import { RustCopcWorkerError } from "../rustCopcDecodeWorkerPool";
 import { BlobByteSource } from "../range/blobByteSource";
+import { createNodeFileByteSource } from "../range/nodeFileByteSource";
 import {
   getCopcSourceIdentity,
   isBlobSource,
@@ -357,7 +358,7 @@ class RustCopcSource implements CopcSource {
   }
 }
 
-/** Opt-in Rust/WASM implementation of the project-owned COPC backend. */
+/** Rust/WASM implementation of the project-owned COPC backend. */
 export class RustCopcBackend implements CopcBackend {
   private readonly createByteSource?: RustByteSourceFactory;
   readonly configuredExtraDimensions?: CopcExtraDimensionSelection;
@@ -381,21 +382,25 @@ export class RustCopcBackend implements CopcBackend {
     let byteSource: RandomAccessByteSource;
     try {
       const identity = getCopcSourceIdentity(source);
-      byteSource = this.createByteSource
-        ? this.createByteSource(identity)
-        : typeof source === "string"
-          ? new HttpRangeByteSource(source, {
+      const limits = {
+        maxRangeBytes: options.maxRangeBytes,
+        maxConcurrentRangeRequests: options.maxConcurrentRangeRequests,
+      };
+      if (this.createByteSource) {
+        byteSource = this.createByteSource(identity);
+      } else if (typeof source === "string") {
+        const nodeFilePath = typeof window === "undefined" &&
+          typeof self === "undefined" && !/^[a-z][a-z\d+.-]*:\/\//iu.test(source);
+        byteSource = nodeFilePath
+          ? await createNodeFileByteSource(source, limits)
+          : new HttpRangeByteSource(source, {
+              ...limits,
               rangeValidation: options.rangeValidation,
               expectedETag: options.expectedSourceETag,
-              maxRangeBytes: options.maxRangeBytes,
-              maxConcurrentRangeRequests: options.maxConcurrentRangeRequests,
-            })
-          : isBlobSource(source)
-            ? new BlobByteSource(source, identity, {
-                maxRangeBytes: options.maxRangeBytes,
-                maxConcurrentRangeRequests: options.maxConcurrentRangeRequests,
-              })
-            : source;
+            });
+      } else {
+        byteSource = isBlobSource(source) ? new BlobByteSource(source, identity, limits) : source;
+      }
     } catch (error: unknown) {
       throw mapRustError(getCopcSourceIdentity(source), error, "open");
     }
@@ -421,5 +426,5 @@ export class RustCopcBackend implements CopcBackend {
   }
 }
 
-/** Shared Rust/WASM backend instance; selecting it is explicit opt-in. */
+/** Shared instance of the default Rust/WASM backend. */
 export const rustCopcBackend: CopcBackend = new RustCopcBackend();

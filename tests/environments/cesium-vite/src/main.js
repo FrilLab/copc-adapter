@@ -18,7 +18,7 @@ const terrainFixture = terrainAlignmentFixtureEnabled
   : undefined;
 const datasetUrl =
   terrainFixture?.sourceUrl ?? "/samples/autzen.copc.laz";
-const backend = params.get("backend") === "copc-js" ? "copc-js" : "rust";
+const backend = params.get("backend") ?? undefined;
 const colorMode = params.get("mode") ?? "rgb";
 const attributeLoading =
   params.get("attributeLoading") === "required" ? "required" : "all";
@@ -52,7 +52,7 @@ const viewer = new Cesium.Viewer("cesium-container", {
 const layer = new CopcCesiumLayer({
   url: datasetUrl,
   ...(renderer ? { renderer } : {}),
-  backend: terrainFixture?.backend ?? backend,
+  ...(terrainFixture ? { backend: terrainFixture.backend } : backend ? { backend } : {}),
   ...(terrainFixture ? { decoder: terrainFixture.decoder } : {}),
   colorMode,
   attributeLoading,

@@ -434,7 +434,6 @@ test("emits the public backend and Cesium renderer specialized handlers", () => 
   const rustExtraDimensions = generateWorkspace({
     values: {
       renderer: "cesium",
-      backend: "rust",
       schemaOptionValues: { "attributes.extraDimensions": ["mission_id"] },
     },
   }).code;

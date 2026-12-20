@@ -201,6 +201,21 @@ if (typeof core.CopcContext.prototype.getConservativeNodeEcefBounds !== "functio
   throw new Error("Missing CopcNodeSource conservative bounds method");
 }
 
+const fixture = ${JSON.stringify(path.join(repositoryDirectory, "crates/core/tests/fixtures/rust-only-golden-pf8.copc.laz"))};
+const rustDefault = await core.createCopcContext(fixture);
+try {
+  assert.equal(rustDefault.getMetadata().pointCount, 4);
+  assert.equal(typeof rustDefault.loadPreparedPointData, "function");
+  const root = await rustDefault.loadHierarchyPage(rustDefault.getRootHierarchyPage());
+  const child = await rustDefault.loadHierarchyPage(root.pages[0]);
+  const fields = core.createCopcPointFieldSelection(["position", "rgb"]);
+  const { pointData: prepared } = await rustDefault.loadPreparedNodeData(child.nodes[0], fields);
+  assert.equal(prepared.pointCount, 4);
+  assert.deepEqual(Array.from(prepared.attributes.red), [1000, 4000, 7000, 10000]);
+} finally {
+  rustDefault.close();
+}
+
 const bounds = { minX: -123.5, minY: 44, minZ: 10, maxX: -123, maxY: 44.5, maxZ: 90 };
 const metadata = {
   pointCount: 1,

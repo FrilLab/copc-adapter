@@ -2,6 +2,7 @@ import {
   buildSchemaApplicationPlan,
   isWorkbenchConfigurationDirty,
   normalizeWorkbenchOptionValues,
+  resolveSchemaBackendSelection,
   type WorkbenchConfigurationState,
   type SchemaApplicationPlan,
 } from "../config/index.ts";
@@ -429,12 +430,13 @@ function buildConstructorOptions(
         ) {
           throw new TypeError("Extra Dimensions has an invalid public constructor mapping.");
         }
-        const backend = plan.constructorOptions.backend === "rust" ? "rust" : "copc-js";
-        const backendClass = backend === "rust" ? "RustCopcBackend" : "CopcJsBackend";
-        imports.add(backendClass);
-        setPath(options, "backend", expression(
-          "new " + backendClass + "({ extraDimensions: " + literal(specialized.value) + " })",
-        ));
+        setPath(options, "backend", resolveSchemaBackendSelection(plan, ({ backend, extraDimensions }) => {
+          const backendClass = backend === "rust" ? "RustCopcBackend" : "CopcJsBackend";
+          imports.add(backendClass);
+          return expression(
+            "new " + backendClass + "({ extraDimensions: " + literal(extraDimensions) + " })",
+          );
+        }));
         break;
       }
       case "cesium-point-fields": {

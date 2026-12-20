@@ -20,18 +20,17 @@ The current main branch provides:
 - coverage-preserving mixed-LoD selection;
 - gaze-aware priority and LoD hysteresis;
 - bounded node and point workload;
-- an opt-in Rust/WASM path for LAS/COPC parsing, hierarchy interpretation,
+- a default Rust/WASM path for LAS/COPC parsing, hierarchy interpretation,
   LAZ decoding, and requested point-field extraction;
-- a default `copc-js` backend;
+- an explicit `copc-js` transition backend;
 - CesiumJS and Three.js adapters;
 - root, Cesium, and Three.js package exports; and
 - typed project-owned metadata, point buffers, diagnostics, and lifecycle
   contracts.
 
-The default runtime still performs CRS transformation and WGS84/ECEF
-preparation in TypeScript. `copc-adapter-core` now provides an opt-in reusable Rust
-CRS/ECEF path through `copc-adapter-wasm`; browser Range I/O and streaming policy
-remain TypeScript responsibilities. See [ARCHITECTURE.md](ARCHITECTURE.md) for
+The default runtime performs CRS transformation and WGS84/ECEF preparation in
+Rust through `copc-adapter-wasm`. Browser Range I/O and streaming policy remain
+TypeScript responsibilities. See [ARCHITECTURE.md](ARCHITECTURE.md) for
 the current implementation boundaries.
 
 ## Active architecture direction
@@ -79,8 +78,8 @@ reimplementing COPC, CRS, hierarchy, or streaming logic.
 ### Rust correctness and performance validation
 
 Validate native Rust behavior, the WASM boundary, CRS behavior, real datasets,
-browser integration, and measured performance before changing backend defaults.
-Rust-path failures must remain visible during this validation.
+browser integration, and measured performance for backend changes. Rust-path
+failures must remain visible during this validation.
 
 ### LoD quality improvements
 
@@ -98,10 +97,8 @@ artifacts, not in the permanent architecture vocabulary.
 
 Possible later investigations include:
 
-- making the Rust backend the default or authoritative implementation after
-  sufficient conformance;
-- removing reference runtime dependencies only after the replacement has
-  adequate coverage;
+- evaluating reference runtime dependency removal after a published Rust-default
+  release completes the agreed transition observation window;
 - Focus Lens and other deliberate refinement-influence experiments;
 - camera-motion lookahead and predictive prefetch;
 - wider renderer and package-boundary research;

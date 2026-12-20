@@ -44,7 +44,8 @@ export type PlaygroundConfig = Omit<
 };
 
 export const PLAYGROUND_DEFAULTS = {
-  backend: "copc-js",
+  // npm 0.8.0 supports explicit Rust selection and defaults to JavaScript.
+  backend: "rust",
   colorMode: "elevation",
   pointSize: 3,
   maxRenderedPoints: 250_000,
