@@ -1,0 +1,616 @@
+name: Full CI
+
+on:
+  schedule:
+    # 03:30 KST; the gate skips all expensive jobs if main has not changed.
+    - cron: '30 18 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: full-ci-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    name: Full CI change gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      run_validation: ${{ steps.change.outputs.run_validation }}
+    steps:
+      - name: Check out exact commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Check for a new main commit
+        id: change
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/ci/full-gate.sh
+
+  full-preflight:
+    needs: [gate]
+    if: needs.gate.outputs.run_validation == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+      - run: node scripts/verify-adapter-workspace.mjs
+
+  full-rust:
+    needs: [gate, full-preflight]
+    if: needs.gate.outputs.run_validation == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          components: rustfmt, clippy, llvm-tools-preview
+
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+
+      - name: Install cargo-llvm-cov
+        uses: taiki-e/install-action@d7fc31c26763d448f2a8836afda46149eac7705d # cargo-llvm-cov
+
+      - name: Check Rust formatting
+        run: cargo fmt --all -- --check
+
+      # Replaces the existing native test invocation; no second unit test run.
+      - name: Run native Rust tests with coverage
+        run: |
+          mkdir -p target/coverage
+          cargo llvm-cov --workspace --lcov --output-path target/coverage/rust.lcov
+          test -s target/coverage/rust.lcov
+
+      # cargo-llvm-cov does not run doc tests by default. Preserve this unique
+      # portion of the original cargo test --workspace contract.
+      - name: Run Rust documentation tests
+        run: cargo test --workspace --doc
+
+      - name: Upload native Rust coverage to Codecov
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
+        with:
+          files: ./target/coverage/rust.lcov
+          disable_search: true
+          flags: rust-native
+          use_oidc: true
+          fail_ci_if_error: false
+
+      - name: Run Rust Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+  full-rust-only-readiness:
+    needs: [gate, full-preflight]
+    if: needs.gate.outputs.run_validation == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+
+      - name: Install root dependencies
+        run: npm ci
+
+      - name: Run independent native Rust golden fixture
+        run: cargo test -p copc-adapter-core --test rust_only_golden
+
+      - name: Prepare WASM and run direct Rust-only adapter golden fixture
+        run: npm run test:rust-only -w @frillab/copc-adapter
+
+  full-viewer-fast:
+    needs: [gate, full-preflight]
+    if: needs.gate.outputs.run_validation == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/dev-viewer/package-lock.json
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+
+      - name: Install root dependencies
+        run: npm ci
+
+      - name: Install viewer dependencies
+        run: npm ci --prefix apps/dev-viewer --workspaces=false
+
+      - name: Check repository diff
+        run: git diff --check
+
+      - name: Type check adapter and viewer
+        run: |
+          npm run typecheck -w @frillab/copc-adapter
+          npm --prefix apps/dev-viewer run typecheck
+
+      - name: Prepare Rust/WASM asset
+        run: npm run prepare-copc-adapter-wasm -w @frillab/copc-adapter
+
+      - name: Download sample dataset
+        run: npm run download-samples -- autzen
+
+      - name: Run full Node suite with coverage
+        run: |
+          npm run coverage:raw -w @frillab/copc-adapter
+          npm --prefix apps/dev-viewer run test:unit
+
+      # Reuse the existing Node test execution; no duplicate coverage test job.
+      - name: Upload Adapter Node coverage to Codecov
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
+        with:
+          files: ./packages/adapter/coverage/lcov.info
+          disable_search: true
+          flags: adapter-node
+          use_oidc: true
+          fail_ci_if_error: false
+
+      - name: Build package and development viewer
+        run: |
+          npm run build:library:ci -w @frillab/copc-adapter
+          npm --prefix apps/dev-viewer run build:ci
+
+  full-viewer-browser:
+    needs: [gate, full-preflight]
+    if: needs.gate.outputs.run_validation == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # Test-level shards spread large spec files across isolated runners while
+    # keeping Playwright workers=1 per WebGL process.
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        shard: [1, 2, 3, 4]
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/dev-viewer/package-lock.json
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json', 'apps/dev-viewer/package-lock.json') }}
+          restore-keys: ${{ runner.os }}-playwright-
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+
+      - name: Install root dependencies
+        run: npm ci
+
+      - name: Install viewer dependencies
+        run: npm ci --prefix apps/dev-viewer --workspaces=false
+
+      - name: Prepare Rust/WASM asset
+        run: npm run prepare-copc-adapter-wasm -w @frillab/copc-adapter
+
+      - name: Download sample dataset
+        run: npm run download-samples -- autzen
+
+      - name: Install Chromium for browser validation
+        run: npx --prefix apps/dev-viewer playwright install --with-deps chromium
+
+      - name: Run browser E2E regression gate
+        env:
+          COPC_ADAPTER_WASM_PREPARED: '1'
+          COPC_RUN_STREAMING_SOAK: '1'
+          COPC_SOAK_ALLOW_SHORT: '1'
+          COPC_SOAK_MINUTES: '2'
+          COPC_SOAK_SAMPLE_INTERVAL_MS: '15000'
+        run: npm --prefix apps/dev-viewer run test:e2e -- --shard=${{ matrix.shard }}/4
+
+      - name: Upload browser test timing report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: browser-test-report-${{ matrix.shard }}
+          path: apps/dev-viewer/test-results/results.json
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload sanitized browser failure summaries
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: browser-failure-diagnostics-${{ matrix.shard }}
+          path: apps/dev-viewer/test-results/ci-diagnostics/*.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+  full-viewer-package:
+    needs: [gate, full-preflight]
+    if: needs.gate.outputs.run_validation == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      package_sha256: ${{ steps.pack.outputs.package_sha256 }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/dev-viewer/package-lock.json
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json', 'apps/dev-viewer/package-lock.json') }}
+          restore-keys: ${{ runner.os }}-playwright-
+
+      - name: Install root dependencies
+        run: npm ci
+
+      - name: Install viewer dependencies
+        run: npm ci --prefix apps/dev-viewer --workspaces=false
+
+      - name: Install Chromium for packed Three validation
+        run: npx --prefix apps/dev-viewer playwright install --with-deps chromium
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+
+      - name: Prepare Rust/WASM asset
+        run: npm run prepare-copc-adapter-wasm -w @frillab/copc-adapter
+
+      - name: Build and pack one library candidate
+        id: pack
+        run: |
+          rm -rf ci-artifacts
+          mkdir -p ci-artifacts
+          npm run build:library:ci -w @frillab/copc-adapter
+          npm pack ./packages/adapter --ignore-scripts --pack-destination ci-artifacts
+
+          candidates=()
+          while IFS= read -r candidate; do
+            candidates+=("$candidate")
+          done < <(find ci-artifacts -maxdepth 1 -type f -name '*.tgz' -print)
+
+          if [ "${#candidates[@]}" -ne 1 ]; then
+            printf 'Expected exactly one candidate tarball, found %s\n' "${#candidates[@]}"
+            exit 1
+          fi
+
+          printf 'PACKAGE_CANDIDATE=%s\n' "${candidates[0]}" >> "$GITHUB_ENV"
+          package_sha256=$(sha256sum "${candidates[0]}" | cut -d ' ' -f 1)
+          printf 'package_sha256=%s\n' "$package_sha256" >> "$GITHUB_OUTPUT"
+
+      - name: Download sample dataset
+        run: npm run download-samples -- autzen
+
+      - name: Run packed Three.js artifact smoke test
+        run: node scripts/pack-three-smoke-test.mjs "$PACKAGE_CANDIDATE"
+
+      - name: Run renderer-free strict NodeNext Core consumer test
+        run: node scripts/pack-core-smoke-test.mjs "$PACKAGE_CANDIDATE"
+
+      - name: Upload verified package candidate
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: copc-adapter-package-candidate
+          path: ci-artifacts/*.tgz
+          if-no-files-found: error
+          retention-days: 1
+
+  full-viewer-package-consumer:
+    needs: [gate, full-preflight, full-viewer-package]
+    if: needs.gate.outputs.run_validation == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        consumer: [root-prod, cesium-prod, root-dev]
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+          restore-keys: ${{ runner.os }}-playwright-
+
+      - name: Install root dependencies
+        run: npm ci
+
+      - name: Download sample dataset
+        run: npm run download-samples -- autzen
+
+      - name: Download verified package candidate
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: copc-adapter-package-candidate
+          path: ci-artifacts
+
+      - name: Verify package identity
+        env:
+          EXPECTED_PACKAGE_SHA256: ${{ needs.full-viewer-package.outputs.package_sha256 }}
+        run: |
+          set -euo pipefail
+          candidates=()
+          while IFS= read -r candidate; do
+            candidates+=("$candidate")
+          done < <(find ci-artifacts -maxdepth 1 -type f -name '*.tgz' -print)
+
+          if [ "${#candidates[@]}" -ne 1 ]; then
+            printf 'Expected exactly one candidate tarball, found %s\n' "${#candidates[@]}"
+            exit 1
+          fi
+
+          actual_package_sha256=$(sha256sum "${candidates[0]}" | cut -d ' ' -f 1)
+          if [ "$actual_package_sha256" != "$EXPECTED_PACKAGE_SHA256" ]; then
+            echo 'Downloaded package candidate does not match the verified build artifact'
+            exit 1
+          fi
+
+          printf 'Verified package candidate SHA-256: %s\n' "$actual_package_sha256"
+          printf 'PACKAGE_CANDIDATE=%s\n' "${candidates[0]}" >> "$GITHUB_ENV"
+
+      - name: Run isolated packed Cesium consumer mode
+        run: node scripts/pack-smoke-test.mjs "$PACKAGE_CANDIDATE" "${{ matrix.consumer }}"
+
+  full-playground-browser:
+    needs: [gate, full-preflight]
+    if: needs.gate.outputs.run_validation == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/playground/package-lock.json
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json', 'apps/playground/package-lock.json') }}
+          restore-keys: ${{ runner.os }}-playwright-
+
+      - name: Install root dependencies
+        run: npm ci
+
+      - name: Install Playground build dependencies
+        run: npm ci --prefix apps/playground --workspaces=false
+
+      - name: Test released package provenance gate
+        run: npm --prefix apps/playground run test:provenance
+
+      - name: Verify exact published npm Playground dependency
+        run: npm run playground:verify-release
+
+      - name: Download the COPC fixture for Playground browser tests
+        run: npm run download-samples -- autzen
+
+      - name: Install Chromium for Playground browser tests
+        run: npx --prefix apps/playground playwright install --with-deps chromium
+
+      - name: Test Playground browser interactions
+        run: npm --prefix apps/playground run test:e2e
+
+      - name: Upload Playground browser traces
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: playground-playwright-results
+          path: apps/playground/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  full-remote-browser-smoke:
+    needs: [gate, full-preflight]
+    if: needs.gate.outputs.run_validation == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/dev-viewer/package-lock.json
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json', 'apps/dev-viewer/package-lock.json') }}
+          restore-keys: ${{ runner.os }}-playwright-
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Install root dependencies
+        run: npm ci
+
+      - name: Install viewer dependencies
+        run: npm ci --prefix apps/dev-viewer --workspaces=false
+
+      - name: Prepare Rust/WASM asset
+        run: npm run prepare-copc-adapter-wasm -w @frillab/copc-adapter
+
+      - name: Install Chromium for direct browser requests
+        run: npx --prefix apps/dev-viewer playwright install --with-deps chromium
+
+      - name: Probe public sources from Chromium
+        env:
+          CI: "true"
+          COPC_ADAPTER_WASM_PREPARED: "1"
+          COPC_REMOTE_SMOKE: "1"
+        run: npm --prefix apps/dev-viewer run test:e2e -- e2e/remote-source-smoke.spec.ts --workers=1
+
+      - name: Summarize PASS, FAIL, and LIMITED sources
+        if: always()
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const reportPath = 'apps/dev-viewer/test-results/remote-smoke/results.json';
+          const summaryPath = process.env.GITHUB_STEP_SUMMARY;
+          let results = [];
+          if (fs.existsSync(reportPath)) {
+            try {
+              results = JSON.parse(fs.readFileSync(reportPath, 'utf8'));
+            } catch {
+              results = [];
+            }
+          }
+          const rows = results.map(({ label, host, state, reason }) =>
+            `| ${label} | ${host} | ${state} | ${reason} |`,
+          );
+          const body = rows.length
+            ? ['| Source | Host | State | Evidence |', '| --- | --- | --- | --- |', ...rows].join('\n')
+            : 'No source result was produced. State: LIMITED / UNAVAILABLE.';
+          fs.appendFileSync(summaryPath, `## Direct remote browser smoke\n\n${body}\n\n`);
+          for (const result of results) {
+            console.log(`${result.state}: ${result.label} (${result.host}) — ${result.reason}`);
+          }
+          if (results.some((result) => result.state === 'LIMITED')) {
+            console.log('One or more sources were LIMITED; this is not recorded as a source PASS.');
+          }
+          NODE
+
+      - name: Upload bounded remote smoke evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: remote-browser-smoke-evidence
+          path: |
+            apps/dev-viewer/test-results/remote-smoke/results.json
+            apps/dev-viewer/test-results/results.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # A skipped unchanged run is visibly skipped, never reported as a full PASS.
+  full-validation:
+    needs: [gate, full-preflight, full-rust, full-rust-only-readiness, full-viewer-fast, full-viewer-browser, full-viewer-package, full-viewer-package-consumer, full-playground-browser, full-remote-browser-smoke]
+    if: ${{ always() && (needs.gate.result != 'success' || needs.gate.outputs.run_validation != 'false') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every full validation job
+        env:
+          GATE_RESULT: ${{ needs.gate.result }}
+          RUN_VALIDATION: ${{ needs.gate.outputs.run_validation }}
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          set -euo pipefail
+          if [[ "$GATE_RESULT" != success || "$RUN_VALIDATION" != true ]]; then
+            echo '::error::Full CI change gate failed'
+            exit 1
+          fi
+          for result in $RESULTS; do
+            if [[ "$result" != success ]]; then
+              echo "::error::Full validation did not pass: $RESULTS"
+              exit 1
+            fi
+          done
