@@ -127,27 +127,37 @@ const SECTION_ORDER: readonly SchemaSection[] = [
   "interaction",
 ];
 
-function getControlContexts(
+/**
+ * Find a supported mount context, including options exposed by a different
+ * selectable backend. Controls are mounted once; refresh controls visibility
+ * using the active configuration.
+ */
+function getOptionMountContext(
   context: CapabilityContext,
+  option: SchemaOption,
   schema: readonly SchemaOption[],
-): ReadonlyMap<string, CapabilityContext> {
-  const contexts = new Map<string, CapabilityContext>();
-  const renderers = [context.renderer, context.renderer === "cesium" ? "three" : "cesium"] as const;
+): CapabilityContext | undefined {
+  const supportsOption = (candidate: CapabilityContext): boolean =>
+    getSupportedOptions(candidate, schema).some(({ id }) => id === option.id);
   const backendOption = schema.find(({ id }) => id === "adapter.backend");
+  const renderers = [
+    context.renderer,
+    ...option.renderers.filter((renderer) => renderer !== context.renderer),
+  ];
+
   for (const renderer of renderers) {
-    const rendererContext = { ...context, renderer };
-    const choices = backendOption ? getAvailableChoices(backendOption, rendererContext, schema) : [];
-    const alternativeContexts = choices.map(({ value }) => ({
-      ...rendererContext,
-      values: { ...rendererContext.values, "adapter.backend": value },
-    }));
-    for (const candidate of [rendererContext, ...alternativeContexts]) {
-      for (const { id } of getSupportedOptions(candidate, schema)) {
-        if (!contexts.has(id)) contexts.set(id, candidate);
-      }
+    const candidate = { ...context, renderer };
+    if (supportsOption(candidate)) return candidate;
+    if (!option.backendCapabilities || !backendOption) continue;
+    for (const { value: backend } of getAvailableChoices(backendOption, candidate, schema)) {
+      const backendContext = {
+        ...candidate,
+        values: { ...candidate.values, "adapter.backend": backend },
+      };
+      if (supportsOption(backendContext)) return backendContext;
     }
   }
-  return contexts;
+  return undefined;
 }
 
 function supportedOnAnyRenderer(
@@ -458,13 +468,11 @@ export function mountSchemaOptionPanel(options: SchemaOptionPanelOptions): Schem
     options.onValidationChange?.();
   };
 
-  // Mount controls that can become available after changing renderer or backend.
-  const controlContexts = getControlContexts(context, schema);
   for (const option of schema) {
-    const controlContext = controlContexts.get(option.id);
-    if (!controlContext && !option.packageUnavailableMessage) continue;
     if (excludedOptionIds.has(option.id)) continue;
     if (!sectionSet.has(option.section)) continue;
+    const controlContext = getOptionMountContext(context, option, schema);
+    if (!controlContext && !option.packageUnavailableMessage) continue;
     let section = sections.get(option.section);
     if (!section) {
       section = element("details", "schema-control-section");

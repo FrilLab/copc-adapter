@@ -2978,9 +2978,8 @@ const loadSource = async (
     updateRemoteLoadState();
     renderLoadedMetadata();
     syncPendingControls();
-    syncRendererLabels();
     updateApplyState();
-    updateIntegrationExample();
+    syncRendererLabels();
     setStatus(`Loaded ${sourceName}`, "ready");
     viewerCaption.textContent = `${loadConfig.renderer === "cesium" ? "Cesium" : "Three.js"} streams visible COPC nodes as the camera moves.`;
     refreshSnapshot();
