@@ -4,7 +4,7 @@
   <a href="https://www.npmjs.com/package/@frillab/copc-adapter"><img src="https://img.shields.io/npm/v/@frillab/copc-adapter.svg" alt="npm version"></a>
   <a href="https://github.com/mors119/copc-adapter/actions/workflows/ci.yml"><img src="https://github.com/mors119/copc-adapter/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
   <a href="https://app.codecov.io/github/mors119/copc-adapter"><img src="https://codecov.io/github/mors119/copc-adapter/graph/badge.svg" alt="Codecov coverage: Adapter Node and native Rust"></a>
-  <a href="https://mors119.github.io/copc-adapter/"><img src="https://img.shields.io/badge/docs-GitHub%20Pages-blue" alt="Documentation"></a>
+  <a href="https://frillab.github.io/copc-adapter/"><img src="https://img.shields.io/badge/docs-GitHub%20Pages-blue" alt="Documentation"></a>
   <a href="https://github.com/mors119/copc-adapter/blob/main/LICENSE"><img src="https://img.shields.io/github/license/mors119/copc-adapter.svg" alt="License"></a>
   <a href="https://github.com/mors119/copc-adapter/releases"><img src="https://img.shields.io/github/v/release/mors119/copc-adapter.svg" alt="Latest release"></a>
 </p>
@@ -21,13 +21,13 @@ by the current test coverage reporters. See [coverage collection](CONTRIBUTING.m
 
 
 <p align="center">
-  <a href="https://mors119.github.io/copc-adapter/playground/"><strong>Try the Live Playground</strong></a>
-  · <a href="https://mors119.github.io/copc-adapter/">Documentation</a>
+  <a href="https://frillab.github.io/copc-adapter/playground/"><strong>Try the Live Playground</strong></a>
+  · <a href="https://frillab.github.io/copc-adapter/">Documentation</a>
   · <a href="https://www.npmjs.com/package/@frillab/copc-adapter">npm</a>
 </p>
 
 <p align="center">
-  <a href="https://mors119.github.io/copc-adapter/playground/"><img src="docs/assets/main.gif" width="100%" alt="CesiumJS preview of a streamed COPC point cloud"></a>
+  <a href="https://frillab.github.io/copc-adapter/playground/"><img src="docs/assets/main.gif" width="100%" alt="CesiumJS preview of a streamed COPC point cloud"></a>
 </p>
 
 ## Visual Examples
@@ -155,11 +155,11 @@ public COPC dataset.
 
 ## Documentation
 
-- [한국어 가이드](https://mors119.github.io/copc-adapter/ko/)
-- [HTTP Range / CORS hosting guide (EN)](https://mors119.github.io/copc-adapter/source-hosting)
-- [HTTP Range / CORS 배포 가이드 (KO)](https://mors119.github.io/copc-adapter/ko/source-requirements)
-- [Validation overview](https://mors119.github.io/copc-adapter/ko/validation)
-- [Public API](https://mors119.github.io/copc-adapter/API)
+- [한국어 가이드](https://frillab.github.io/copc-adapter/ko/)
+- [HTTP Range / CORS hosting guide (EN)](https://frillab.github.io/copc-adapter/source-hosting)
+- [HTTP Range / CORS 배포 가이드 (KO)](https://frillab.github.io/copc-adapter/ko/source-requirements)
+- [Validation overview](https://frillab.github.io/copc-adapter/ko/validation)
+- [Public API](https://frillab.github.io/copc-adapter/API)
 
 ## Package boundaries
 
@@ -201,7 +201,7 @@ application retains ownership of its viewer or scene. The
 COPC source for applications that provide their own node scheduler and output
 format; it does not build 3D Tiles content. The `./core` export is available
 from version 0.7.0; version 0.6.0 does not include it. See the
-[source API](https://mors119.github.io/copc-adapter/api/core#copc-tiles-compatibility-audit)
+[source API](https://frillab.github.io/copc-adapter/api/core#copc-tiles-compatibility-audit)
 for its contract and limits.
 
 ## Features
@@ -371,7 +371,7 @@ changes, but HTTP metadata is not cryptographic data integrity. Cross-origin
 sources need CORS permission for the consuming origin; the fallback also needs
 the browser to permit `HEAD` and read `Content-Length`. Local `File`/`Blob`
 inputs and caller-provided random-access sources do not use this HTTP policy.
-See the [HTTP Range / CORS hosting guide](https://mors119.github.io/copc-adapter/source-hosting)
+See the [HTTP Range / CORS hosting guide](https://frillab.github.io/copc-adapter/source-hosting)
 for provider settings and end-to-end checks.
 
 ### Diagnose a COPC source

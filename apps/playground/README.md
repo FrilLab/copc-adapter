@@ -265,9 +265,9 @@ npm run pages:build
 
 ## Public URLs
 
-- Documentation: https://mors119.github.io/copc-adapter/
-- Korean documentation: https://mors119.github.io/copc-adapter/ko/
-- Playground: https://mors119.github.io/copc-adapter/playground/
+- Documentation: https://frillab.github.io/copc-adapter/
+- Korean documentation: https://frillab.github.io/copc-adapter/ko/
+- Playground: https://frillab.github.io/copc-adapter/playground/
 
 The Playground accepts one local `.copc.laz`, `.copc`, or `.laz` candidate at a
 time through the file picker or page-wide drag-and-drop. The filename only

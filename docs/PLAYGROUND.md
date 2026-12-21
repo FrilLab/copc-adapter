@@ -3,9 +3,9 @@
 The static site keeps documentation and the Playground in one GitHub Pages
 deployment:
 
-- Documentation: <https://mors119.github.io/copc-adapter/>
-- Korean documentation: <https://mors119.github.io/copc-adapter/ko/>
-- Interactive Playground: <https://mors119.github.io/copc-adapter/playground/>
+- Documentation: <https://frillab.github.io/copc-adapter/>
+- Korean documentation: <https://frillab.github.io/copc-adapter/ko/>
+- Interactive Playground: <https://frillab.github.io/copc-adapter/playground/>
 
 The VitePress site owns the repository Pages root. The Playground is built for
 the nested `/copc-adapter/playground/` base and is assembled into the same
