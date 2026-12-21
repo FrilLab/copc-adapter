@@ -6,16 +6,26 @@ const sourceUrl =
 
 test("uses released Rust/WASM to load a local COPC file in both renderers", async ({ page }) => {
   test.setTimeout(120_000);
-  const file = fileURLToPath(new URL("../../../samples/local/autzen.copc.laz", import.meta.url));
+  await page.setViewportSize({ width: 800, height: 600 });
+  const file = fileURLToPath(new URL(
+    "../../../crates/core/tests/fixtures/rust-only-golden-pf8.copc.laz",
+    import.meta.url,
+  ));
   await page.goto("./");
   await expect(page.getByRole("radio", { name: "Rust / WASM" })).toBeChecked();
   await page.locator("#copc-file").setInputFiles(file);
-  await expect(page.locator("#source-status")).toHaveText("Loaded autzen.copc.laz", { timeout: 45_000 });
+  const status = page.locator("#source-status");
+  await expect(status).toHaveText("Loaded rust-only-golden-pf8.copc.laz", { timeout: 45_000 });
   await expect(page.locator("#metadata-backend")).toHaveText("rust");
   await expect(page.locator("#integration-example")).toContainText("backend: 'rust'");
 
-  await page.getByRole("radio", { name: "Three.js" }).click();
+  const renderer = page.getByRole("radiogroup", { name: "Renderer" });
+  await renderer.getByRole("radio", { name: "Three.js" }).click();
+  await expect(renderer.getByRole("radio", { name: "Three.js" })).toHaveAttribute("aria-checked", "true");
   await page.getByRole("button", { name: "Apply changes" }).click();
+  await expect(status).toHaveText("Loading rust-only-golden-pf8.copc.laz…", { timeout: 5_000 });
+  await expect(status).toHaveText("Loaded rust-only-golden-pf8.copc.laz", { timeout: 45_000 });
+  await expect(page.locator("#metadata-renderer")).toHaveText("Three.js");
   await expect(page.locator("#viewer-heading")).toHaveText("Three.js", { timeout: 45_000 });
   await expect(page.locator("#metadata-backend")).toHaveText("rust");
   await expect(page.locator("#integration-example")).toContainText("CopcThreeLayer");
@@ -1249,6 +1259,10 @@ test("Extra Dimensions configures copc-js before the Playground layer is created
   await page.getByRole("radio", { name: "JavaScript" }).click();
   await extraDimensions.fill("gps-time, leg_id");
   await extraDimensions.dispatchEvent("change");
+  await page.getByRole("radio", { name: "Rust / WASM" }).click();
+  await expect(extraDimensions).toHaveCount(0);
+  await page.getByRole("radio", { name: "JavaScript" }).click();
+  await expect(extraDimensions).toHaveValue("gps-time, leg_id");
 
   await page.locator("#copc-file").setInputFiles({
     name: "extra-dimensions.copc.laz",
