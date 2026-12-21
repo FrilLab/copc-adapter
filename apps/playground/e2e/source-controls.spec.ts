@@ -1250,12 +1250,13 @@ test("Extra Dimensions configures copc-js before the Playground layer is created
   await expect(extraDimensions).toBeHidden();
   await page.getByRole("radio", { name: "JavaScript" }).click();
   await expect(extraDimensions).toBeVisible();
+  await extraDimensions.fill("gps-time, leg_id");
+  await extraDimensions.dispatchEvent("change");
   await page.getByRole("radio", { name: "Rust / WASM" }).click();
   await expect(extraDimensions).toBeHidden();
   await page.getByRole("radio", { name: "JavaScript" }).click();
   await expect(extraDimensions).toBeVisible();
-  await extraDimensions.fill("gps-time, leg_id");
-  await extraDimensions.dispatchEvent("change");
+  await expect(extraDimensions).toHaveValue("gps-time, leg_id");
 
   await page.locator("#copc-file").setInputFiles({
     name: "extra-dimensions.copc.laz",

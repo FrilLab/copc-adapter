@@ -626,6 +626,7 @@ let delayNextTerrainTestEstimate = false;
 let cameraInteractionVersion = 0;
 let layerFactory: CesiumLayerFactory | undefined;
 let schemaPanel: ReturnType<typeof mountSchemaOptionPanel> | undefined;
+let inactiveExtraDimensions: unknown;
 const inactiveRendererOptionValues = new Map<
   string,
   { readonly value: unknown; readonly schemaOnly: boolean }
@@ -1219,7 +1220,19 @@ function handleSchemaOptionChange(optionId: string, value: unknown): void {
     return;
   }
   if (optionId === "adapter.backend") {
-    updatePendingConfig({ backend: value as PlaygroundBackend });
+    const backend = value as PlaygroundBackend;
+    if (backend === pendingConfig.backend) return;
+    const schemaOptionValues = { ...pendingConfig.schemaOptionValues };
+    const extraDimensions = "attributes.extraDimensions";
+    // The pinned release exposes Extra Dimensions through JavaScript only.
+    if (backend === "rust") {
+      inactiveExtraDimensions = schemaOptionValues[extraDimensions];
+      delete schemaOptionValues[extraDimensions];
+    } else if (inactiveExtraDimensions !== undefined) {
+      schemaOptionValues[extraDimensions] = inactiveExtraDimensions;
+      inactiveExtraDimensions = undefined;
+    }
+    updatePendingConfig({ backend, schemaOptionValues });
     syncRendererLabels();
     return;
   }
@@ -3175,6 +3188,7 @@ byId<HTMLButtonElement>("reset-defaults").addEventListener("click", () => {
   };
   invalidNumericInputs.clear();
   inactiveRendererOptionValues.clear();
+  inactiveExtraDimensions = undefined;
   updatePendingConfig(resetConfig);
   for (const input of document.querySelectorAll<HTMLInputElement>("input[aria-invalid='true']")) input.removeAttribute("aria-invalid");
   styleError.hidden = true;
