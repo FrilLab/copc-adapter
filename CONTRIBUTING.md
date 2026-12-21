@@ -105,38 +105,61 @@ cargo clippy --workspace --all-targets -- -D warnings
 If a check cannot be run locally, explain why in the pull request.
 
 
+### CI execution policy
+
+- **CI (Fast):** every pull request, merge queue group and push to main.
+  The required `viewer-web` result covers workspace checks, native Rust
+  tests/Clippy, Adapter and Dev Viewer unit checks, builds, a focused real
+  Cesium browser scenario and the renderer-free packed Core consumer.
+  Markdown-only changes skip product jobs; the Pages workflow checks applicable
+  documentation changes. Unexpected failures or skips fail the required gate.
+- **Full CI:** a daily schedule at 03:30 KST (18:30 UTC) checks the exact main
+  SHA against completed Full CI change gates before queueing any heavy jobs.
+  An unchanged SHA skips every full test job; API errors fail the gate rather
+  than launching tests blindly. A failed attempted SHA is not automatically
+  retried on unchanged days. Maintainers can use `workflow_dispatch` for an
+  explicit retry or full validation on a selected branch. Scheduling is
+  best-effort and can be delayed by GitHub.
+- Full validation retains native Rust/WASM golden tests, the complete Node
+  suite, four browser shards, a bounded two-minute streaming soak, packed
+  Three/Core/Cesium consumer modes, released Playground E2E and direct remote
+  smoke evidence. Longer opt-in benchmark and soak commands remain available
+  for manual runs; LIMITED remote sources are not recorded as PASS.
+- **Security:** secret scanning and dependency review retain their PR/merge
+  queue triggers; CodeQL and lockfile audits run weekly on main (also manually),
+  even without commits, since new vulnerabilities can appear independently.
+- **GitHub Pages:** maintains exact published-package provenance, a targeted
+  released Rust/WASM browser smoke for applicable changes, site build and
+  automatic deployment from main; the exhaustive Playground suite is in Full CI.
+
+Before any package release, explicitly verify a successful `full-validation`
+job on the exact release commit. A skipped unchanged run is not evidence of a
+full pass. Full validation is no longer a required PR check; failures discovered
+after merge must be investigated before release. Check existing repository
+rulesets before merging changes to workflow names or required checks.
+
 ### Codecov coverage reports
 
-The CI reuses its **existing** test executions to upload two independent
-source coverage reports to a single [Codecov dashboard](https://app.codecov.io/github/mors119/copc-adapter):
+Full CI collects the two independent coverage reports:
 
-- **Adapter Node:** the `viewer-fast` job invokes
-  `npm run coverage:raw -w @frillab/copc-adapter` once and uploads
+- **Adapter Node:** `full-viewer-fast` invokes
+  `npm run coverage:raw -w @frillab/copc-adapter` and uploads
   `packages/adapter/coverage/lcov.info` with flag `adapter-node`.
-- **Native Rust:** the `rust` job runs `cargo llvm-cov --workspace --lcov`
-  **instead of** the original `cargo test --workspace`. It uploads
-  `target/coverage/rust.lcov` with flag `rust-native`. Because llvm-cov
-  does not run Rust documentation tests by default, `cargo test --workspace
-  --doc` preserves those separate tests without rerunning native unit tests.
+- **Native Rust:** `full-rust` uses `cargo llvm-cov --workspace --lcov`
+  and uploads `target/coverage/rust.lcov` with flag `rust-native`. Rust
+  documentation tests remain separate because llvm-cov does not run them by default.
 
-Each report is uploaded once, from its original CI job, using GitHub OIDC;
-no separate coverage test job or permanent `CODECOV_TOKEN` is required.
-The Codecov configuration waits for both uploads before notifying on
-code changes. Enable the repository in Codecov to see results. Project/patch
-checks are initially informational and upload failures do not block the
-existing required test gates.
+Each report is uploaded once per full execution via GitHub OIDC; no permanent
+`CODECOV_TOKEN` is required. Fast CI runs tests without coverage instrumentation,
+so coverage reports are not expected on every PR or every commit. Codecov
+project/patch checks remain informational.
 
-The [README badge](README.md) displays Codecov's combined result for the
-Adapter Node and native Rust reports on the default branch. It is **not** total application
-execution coverage: browser E2E, Dev Viewer, Playground, Rust/WASM, and modules
-not loaded by the Node test runners are not measured. In particular, the
-currently emitted LCOV files do not establish 0% coverage for unloaded files,
-so the dashboard must not be interpreted as covering every tracked source
-line. The Rust figure covers native tests, not browser WASM.
-
-The existing `viewer-web` aggregate remains the required gate; coverage
-collection does not introduce duplicate full-suite runs. Pure docs-only
-changes still skip product tests, so no new coverage reports are uploaded.
+The [README badge](README.md) displays Codecov's combined result for Adapter
+Node and native Rust coverage on the default branch. It is **not** total
+application execution coverage: browser E2E, Dev Viewer, Playground, Rust/WASM
+and modules not loaded by Node test runners are not measured. The emitted LCOV
+files do not establish 0% coverage for unloaded files. The Rust figure covers
+native tests, not browser WASM.
 
 ## Pull requests
 

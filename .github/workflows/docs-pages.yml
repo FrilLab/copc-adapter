@@ -134,9 +134,9 @@ jobs:
         if: needs.preflight.outputs.run_playground_e2e == 'true'
         run: npx --prefix apps/playground playwright install --with-deps chromium
 
-      - name: Test Playground browser interactions
+      - name: Run focused released-package Playground smoke
         if: needs.preflight.outputs.run_playground_e2e == 'true'
-        run: npm --prefix apps/playground run test:e2e
+        run: npm --prefix apps/playground run test:e2e -- e2e/source-controls.spec.ts --grep 'uses released Rust/WASM to load a local COPC file in both renderers'
 
       - name: Upload Playground browser traces
         if: failure() && needs.preflight.outputs.run_playground_e2e == 'true'
