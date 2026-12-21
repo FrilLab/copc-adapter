@@ -4,7 +4,7 @@
 
 ## 브라우저에서 먼저 체험하기
 
-[공개 Playground](https://mors119.github.io/copc-adapter/playground/)에서 Autzen·Chicago 공개 데이터, 직접 입력한 HTTP(S) URL, 로컬 파일을 선택할 수 있습니다. 원격 주소는 **Probe source**로 먼저 검사하고 결과를 확인한 뒤 **Load source**를 눌러야 합니다. Probe는 설치된 패키지의 공개 `probeCopcSource()` API를 호출하며 layer를 만들거나 기존 layer를 교체하지 않습니다. HTTP 상태, 브라우저 CORS 읽기 가능 여부, Range 지원, COPC 감지, point format, 리소스 크기, 검증 수준과 경고를 제공되는 범위에서 표시합니다. 확인할 수 없는 값은 unknown으로 남깁니다. 알려진 HTTP·CORS·Range·비-COPC 실패는 설명과 함께 Load를 비활성화합니다. 일부 결과가 unknown이면 명시적으로 Load를 시도할 수 있지만 실제 로드도 실패할 수 있습니다. URL을 수정하면 이전 Probe 결과는 무효화됩니다. 로컬 `File`은 HTTP 검사 없이 직접 열 수 있습니다.
+[공개 Playground](https://frillab.github.io/copc-adapter/playground/)에서 Autzen·Chicago 공개 데이터, 직접 입력한 HTTP(S) URL, 로컬 파일을 선택할 수 있습니다. 원격 주소는 **Probe source**로 먼저 검사하고 결과를 확인한 뒤 **Load source**를 눌러야 합니다. Probe는 설치된 패키지의 공개 `probeCopcSource()` API를 호출하며 layer를 만들거나 기존 layer를 교체하지 않습니다. HTTP 상태, 브라우저 CORS 읽기 가능 여부, Range 지원, COPC 감지, point format, 리소스 크기, 검증 수준과 경고를 제공되는 범위에서 표시합니다. 확인할 수 없는 값은 unknown으로 남깁니다. 알려진 HTTP·CORS·Range·비-COPC 실패는 설명과 함께 Load를 비활성화합니다. 일부 결과가 unknown이면 명시적으로 Load를 시도할 수 있지만 실제 로드도 실패할 수 있습니다. URL을 수정하면 이전 Probe 결과는 무효화됩니다. 로컬 `File`은 HTTP 검사 없이 직접 열 수 있습니다.
 
 로드가 완료되면 전체 point count, point format, source bounds, source가 WKT를 제공했는지, 활성 backend와 renderer를 표시합니다. Bounds는 source CRS 단위 그대로입니다. 위치만으로 CRS, 수직 datum, 높이 기준을 추론하지 않습니다. 원격 요청은 브라우저에서 직접 이뤄지므로 호스트가 CORS와 유효한 HTTP Range 응답을 허용해야 합니다. Playground는 URL을 프록시로 바꾸거나 package의 응답 검증을 약화하지 않습니다. Probe는 브라우저가 확인할 수 있었던 조건만 보여 주며, 원본 데이터의 진위나 불변성을 증명하지는 않습니다. 로컬 파일은 브라우저 안에서 읽고 업로드하지 않습니다. 상세 Worker·cache·benchmark 진단은 공개 화면에 두지 않고 내부 Dev Viewer에서 확인합니다.
 

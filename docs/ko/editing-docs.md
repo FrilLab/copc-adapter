@@ -160,9 +160,9 @@ Repository Settings → Pages → Build and deployment의 Source는 **GitHub Act
 GitHub Pages 주소:
 
 ```text
-Documentation: https://mors119.github.io/copc-adapter/
-한국어 문서:   https://mors119.github.io/copc-adapter/ko/
-Playground:    https://mors119.github.io/copc-adapter/playground/
+Documentation: https://frillab.github.io/copc-adapter/
+한국어 문서:   https://frillab.github.io/copc-adapter/ko/
+Playground:    https://frillab.github.io/copc-adapter/playground/
 ```
 
 변경된 사이트 입력이 main에 merge된 뒤 Actions의 **GitHub Pages** workflow가 성공하면

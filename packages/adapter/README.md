@@ -145,7 +145,7 @@ page limit and reports incomplete child discovery. Returned typed arrays are
 caller-retained, read-only by contract, and remain readable after source close.
 The API exposes source-space octree cells and decoded-point ECEF bounds; it
 does not claim that transformed cell corners bound nonlinear CRS operations.
-See the [public API contract](https://mors119.github.io/copc-adapter/API#copc-tiles-compatibility-audit)
+See the [public API contract](https://frillab.github.io/copc-adapter/API#copc-tiles-compatibility-audit)
 for field availability, Extra Dimensions, provenance, and cancellation rules.
 
 The default appearance is fixed cyan at 3 pixels. `url` also accepts a local

@@ -239,7 +239,7 @@ app.innerHTML = `
         <span class="brand-copy"><strong>COPC Adapter</strong><small>PLAYGROUND</small></span>
       </a>
       <span class="topbar-center"><span class="live-dot" aria-hidden="true"></span> Browser point cloud demo</span>
-      <a class="docs-link" href="https://mors119.github.io/copc-adapter/">Documentation <span aria-hidden="true">↗</span></a>
+      <a class="docs-link" href="https://frillab.github.io/copc-adapter/">Documentation <span aria-hidden="true">↗</span></a>
     </header>
 
     <main class="workbench" aria-label="COPC Adapter Playground">
