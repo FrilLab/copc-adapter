@@ -104,12 +104,15 @@ nodes to commit and range, decode, and replacement work to stay idle for
 | Rust, repeat 2 | 1,776 / 2,537 ms | 1,348 / 2,230 ms | 13,959 / 14,527 ms | Passed |
 | Explicit JavaScript | 1,615 / 2,424 ms | 1,129 / 1,248 ms | 15,206 / 13,163 ms | Passed |
 
-The p95 is the maximum of five samples. Rust’s two repeats therefore show that
-the cold first-draw gate is sensitive to one delayed sample on this host; the
-gate failed once and passed once. The Rust cold first-draw median was 10% above
-the JavaScript median in the passing repeat, while the cold target-quality
-median was similar. These results support the tested transition path but do
-not establish a stable cross-device latency or performance advantage.
+An earlier Rust run also passed with a cold first-draw p95 of 2,687 ms and a
+cold target-quality median of 15,014 ms; only the two compactly retained reruns
+are shown in the table. The p95 is the maximum of five samples. The two
+captured Rust repeats show that the cold first-draw gate is sensitive to one
+delayed sample on this host; the gate failed once and passed once. The Rust
+cold first-draw median was 10% above the JavaScript median in the passing
+repeat, while the cold target-quality median was similar. These results
+support the tested transition path but do not establish a stable cross-device
+latency or performance advantage.
 
 In the passing Rust repeat, median Range bytes to first point and target
 quality were 1.35 MB and 3.61 MB, compared with 1.41 MB and 3.68 MB for
