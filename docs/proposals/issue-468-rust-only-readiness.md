@@ -79,3 +79,59 @@ Track the transition implementation, performance comparison, and release review
 in [#469](https://github.com/FrilLab/copc-adapter/issues/469). Removing the
 compatibility backend requires a published Rust-default release and a reviewed
 transition window.
+
+## Issue #469 default-transition measurement
+
+The Rust-default change was merged in [PR #517](https://github.com/FrilLab/copc-adapter/pull/517)
+on 2026-12-20. The explicit `copc-js` path remains available. No npm release
+was published by that change.
+
+The existing opt-in first-visible check measured the public Autzen COPC
+(81,123,042 bytes, 10,653,336 points) in Cesium. Each backend run used five
+cold BrowserContexts and one unreported warm-up followed by five measured
+reloads in a shared context. The app used the local HTTP 206 Range server with
+40 ms RTT, 50 Mbit/s download, and 10 Mbit/s upload. The browser was Google
+Chrome 159.0.8154.112 on arm64, 1280 × 720, with SwiftShader. The timing origin
+was the first COPC Range request. “First point draw” measures from that request
+to the first WebGL `POINTS` draw with a nonzero point count. “First point frame”
+measures the following animation frame. “Target quality” requires selected
+nodes to commit and range, decode, and replacement work to stay idle for
+300 ms.
+
+| Backend run | Cold first point draw, median / p95 | Warm first point draw, median / p95 | Target quality, cold / warm median | Gate |
+| --- | ---: | ---: | ---: | --- |
+| Rust, repeat 1 | 3,240 / 4,012 ms | 1,249 / 1,801 ms | 28,639 / 15,117 ms | Cold p95 failed the existing 4,000 ms limit by 12 ms |
+| Rust, repeat 2 | 1,776 / 2,537 ms | 1,348 / 2,230 ms | 13,959 / 14,527 ms | Passed |
+| Explicit JavaScript | 1,615 / 2,424 ms | 1,129 / 1,248 ms | 15,206 / 13,163 ms | Passed |
+
+An earlier Rust run also passed with a cold first-draw p95 of 2,687 ms and a
+cold target-quality median of 15,014 ms; only the two compactly retained reruns
+are shown in the table. The p95 is the maximum of five samples. The two
+captured Rust repeats show that the cold first-draw gate is sensitive to one
+delayed sample on this host; the gate failed once and passed once. The Rust
+cold first-draw median was 10% above the JavaScript median in the passing
+repeat, while the cold target-quality median was similar. These results
+support the tested transition path but do not establish a stable cross-device
+latency or performance advantage.
+
+In the passing Rust repeat, median Range bytes to first point and target
+quality were 1.35 MB and 3.61 MB, compared with 1.41 MB and 3.68 MB for
+JavaScript. The corresponding cold p95 values for Rust were 2.69 MB and 4.95
+MB with 21 target-quality requests; JavaScript used 1.41 MB and 3.68 MB with
+16 requests in its measured run. Decoded point-cache bytes were 13,481,005 in
+both backends. Median JavaScript heap use was 342 MB cold / 352 MB warm for
+Rust and 383 MB / 384 MB for JavaScript. Browser-process RSS was noisier: 1.48
+GB / 1.34 GB for Rust and 1.31 GB / 1.37 GB for JavaScript. RSS sums browser
+process IDs at 250 ms intervals and may count shared pages more than once.
+
+Using Node 22.24.0 and npm 10.9.9, `npm pack` produced a 697,613-byte Rust
+default tarball, 451 bytes (0.065%) larger than the 697,162-byte package at
+the pre-transition `main` commit. The packed Core consumer passed Node ESM,
+NodeNext, and Bundler checks and loaded the golden COPC fixture through the
+default Rust path.
+
+The comparison covers one Cesium view, one dataset, one software-rendered
+browser, and short repeated runs. It does not measure Three.js, physical GPU
+memory, or other browsers and devices. Keep the explicit JavaScript path for
+the transition release and retain the observed benchmark variability when
+reviewing the result.
