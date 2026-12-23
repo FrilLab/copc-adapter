@@ -785,6 +785,12 @@ export function generateIntegrationCodeFromPlan(options: {
   };
 }
 
+/** Insert one generated line directly below the first line of `code`. */
+function insertAfterFirstLine(code: string, line: string): string {
+  const [firstLine, ...remainingLines] = code.split("\n");
+  return [firstLine, line, ...remainingLines].join("\n");
+}
+
 /** Generate a TypeScript example from a verified package manifest and option schema. */
 export function generateWorkbenchIntegrationCode(
   options: IntegrationCodeGenerationOptions,
@@ -876,13 +882,13 @@ export function generateWorkbenchIntegrationCode(
   });
   const warnings = [...result.warnings];
   const code = options.approvedTerrainAlignment
-    ? result.code.replace(
-        "\n",
-        "\n// Terrain placement provenance: the user explicitly approved a Cesium Terrain residual of " +
+    ? insertAfterFirstLine(
+        result.code,
+        "// Terrain placement provenance: the user explicitly approved a Cesium Terrain residual of " +
           literal(options.approvedTerrainAlignment.residualMeters) +
           " m; the final heightOffsetMeters is " +
           literal(options.approvedTerrainAlignment.finalHeightOffsetMeters) +
-          " m. This is visual placement, not a geoid or vertical-datum conversion.\n",
+          " m. This is visual placement, not a geoid or vertical-datum conversion.",
       )
     : result.code;
   if (

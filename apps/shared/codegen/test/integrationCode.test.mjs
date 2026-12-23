@@ -312,6 +312,14 @@ test("includes Terrain estimate and approval code only for an explicitly request
   assert.match(generated.code, /window\.confirm/u);
   assert.match(generated.code, /residual of 3\.25 m; the final heightOffsetMeters is 8 m/u);
   assert.match(generated.code, /not a geoid or vertical-datum conversion/u);
+  const withoutProvenance = generateWorkbenchIntegrationCode({
+    ...options,
+    approvedTerrainAlignment: undefined,
+  });
+  const generatedLines = generated.code.split("\n");
+  const [provenanceLine] = generatedLines.splice(1, 1);
+  assert.match(provenanceLine, /^\/\/ Terrain placement provenance: /u);
+  assert.equal(generatedLines.join("\n"), withoutProvenance.code);
 
   const defaultOffset = generateWorkbenchIntegrationCode({
     ...options,

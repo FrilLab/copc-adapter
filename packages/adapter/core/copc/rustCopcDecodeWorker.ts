@@ -9,7 +9,7 @@ import { DEFAULT_MAX_RANGE_BYTES } from "./range/types";
 
 let metadataBytes: Uint8Array | undefined;
 let resolvedWkt: string | undefined;
-let wasmBinary: Uint8Array | undefined;
+let wasmModule: WebAssembly.Module | undefined;
 let nodePreparer: RustCopcNodePreparer | undefined;
 let maxRangeBytes = DEFAULT_MAX_RANGE_BYTES;
 let heightOffsetMeters = 0;
@@ -24,11 +24,17 @@ workerScope.onmessage = async (
   const request = event.data;
   try {
     if (request.type === "init") {
+      // WebAssembly.instantiate() would also compile raw bytes.
+      if (!(request.wasm instanceof WebAssembly.Module)) {
+        throw new TypeError(
+          "Rust COPC decode worker requires a compiled WebAssembly module",
+        );
+      }
       nodePreparer?.dispose();
       nodePreparer = undefined;
       metadataBytes = new Uint8Array(request.metadata);
       resolvedWkt = request.resolvedWkt;
-      wasmBinary = new Uint8Array(request.wasm);
+      wasmModule = request.wasm;
       maxRangeBytes = request.maxRangeBytes;
       heightOffsetMeters = request.heightOffsetMeters;
       workerScope.postMessage({ type: "ready" });
@@ -41,11 +47,11 @@ workerScope.onmessage = async (
       ...(request.requestedFields & 2 ? ["classification" as const] : []),
       ...(request.requestedFields & 4 ? ["rgb" as const] : []),
     ]);
-    if (!metadataBytes || !wasmBinary)
+    if (!metadataBytes || !wasmModule)
       throw new Error("Rust COPC decode worker was not initialized");
     if (request.type === "prepare") {
       if (!nodePreparer) {
-        const wasm = await loadCopcWasmWorker(wasmBinary);
+        const wasm = await loadCopcWasmWorker(wasmModule);
         nodePreparer = await RustCopcNodePreparer.fromMetadata(
           metadataBytes,
           () => Promise.resolve(wasm),
@@ -128,7 +134,7 @@ workerScope.onmessage = async (
       new Uint8Array(request.chunk),
       request.pointCount,
       fields,
-      () => loadCopcWasmWorker(wasmBinary!),
+      () => loadCopcWasmWorker(wasmModule!),
       maxRangeBytes,
       request.extraDimensions ?? [],
     );

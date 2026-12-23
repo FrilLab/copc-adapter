@@ -1,8 +1,9 @@
 /**
  * Initialize one decode worker with per-source data and processing limits.
  *
- * The pool transfers copies of the source metadata and WASM bytes, so the
- * source-side buffers remain available to the owning thread.
+ * The pool transfers a copy of the source metadata, so the source-side buffer
+ * remains available to the owning thread. The compiled module is shared by
+ * structured clone; workers do not compile message-provided bytes.
  */
 export type RustCopcDecodeWorkerInit = {
   /** Initialization message discriminator. */
@@ -11,8 +12,8 @@ export type RustCopcDecodeWorkerInit = {
   metadata: ArrayBuffer;
   /** WKT resolved from VLR/EVLR metadata, when present. */
   resolvedWkt?: string;
-  /** Package-owned Rust/WASM module bytes transferred to the worker. */
-  wasm: ArrayBuffer;
+  /** Package-owned Rust/WASM module compiled by the owning thread. */
+  wasm: WebAssembly.Module;
   /** Maximum range/chunk size accepted by the worker, in bytes. */
   maxRangeBytes: number;
   /** Additive correction applied to WGS84 ellipsoidal height, in metres. */
