@@ -12,7 +12,7 @@ type RawWasmImportSet = {
   setMemory(memory: WebAssembly.Memory): void;
 };
 
-export function rawWasmImports(module: WebAssembly.Module): RawWasmImportSet {
+function rawWasmImports(module: WebAssembly.Module): RawWasmImportSet {
   const imports: WebAssembly.Imports = {};
   let memory: WebAssembly.Memory | undefined;
   const decoder = new TextDecoder();
@@ -51,10 +51,10 @@ export function rawWasmImports(module: WebAssembly.Module): RawWasmImportSet {
   };
 }
 
+/** Instantiate an already compiled package-owned module on this thread. */
 export async function instantiateCopcWasm(
-  binary: Uint8Array,
+  module: WebAssembly.Module,
 ): Promise<CopcWasmExports> {
-  const module = await WebAssembly.compile(binary as unknown as BufferSource);
   const rawImports = rawWasmImports(module);
   const instance = await WebAssembly.instantiate(module, rawImports.imports);
   const exports = instance.exports as unknown as CopcWasmExports;

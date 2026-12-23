@@ -3,13 +3,13 @@ import { instantiateCopcWasm } from "./copcWasmImports";
 
 let wasmPromise: Promise<CopcWasmExports> | undefined;
 
-/** Load the worker-local copy of the Rust/WASM module. */
+/** Instantiate the worker-local copy of the owning thread's Rust/WASM module. */
 export async function loadCopcWasmWorker(
-  bundledWasmBinary: Uint8Array,
+  module: WebAssembly.Module,
 ): Promise<CopcWasmExports> {
   if (!wasmPromise) {
     wasmPromise = (async () => {
-      return instantiateCopcWasm(bundledWasmBinary);
+      return instantiateCopcWasm(module);
     })();
   }
   return wasmPromise;

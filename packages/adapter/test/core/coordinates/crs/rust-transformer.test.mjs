@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { RustCrsTransformer } from "../../../../core/coordinates/transform/rustCrsTransformer.ts";
 import { createPointTransformer } from "../../../../core/coordinates/transform/createPointTransformer.ts";
 import { geographicToEcef } from "../../../../core/coordinates/transform/worldCoordinates.ts";
-import { getCopcWasmBinary } from "../../../../core/wasm/copcWasm.ts";
+import { getCopcWasmModule } from "../../../../core/wasm/copcWasm.ts";
 import { loadCopcWasmWorker } from "../../../../core/wasm/copcWasmWorker.ts";
 import { createPreparedPointData } from "../../../../core/point/preparedPoint.ts";
 import { createCompactEPointCacheNode } from "../../../../core/point/compactEPointCache.ts";
@@ -28,7 +28,7 @@ const WGS84_GEOGRAPHIC_3D_US_FOOT_WKT =
   'GEOGCRS["WGS 84",DATUM["World Geodetic System 1984",ELLIPSOID["WGS 84",6378137,298.257223563,LENGTHUNIT["metre",1]]],PRIMEM["Greenwich",0,ANGLEUNIT["degree",0.0174532925199433]],CS[ellipsoidal,3],AXIS["geodetic latitude (Lat)",north,ORDER[1],ANGLEUNIT["degree",0.0174532925199433]],AXIS["geodetic longitude (Lon)",east,ORDER[2],ANGLEUNIT["degree",0.0174532925199433]],AXIS["ellipsoidal height (h)",up,ORDER[3],LENGTHUNIT["US survey foot",0.304800609601219]],ID["EPSG",4979]]';
 
 test("Rust CRS WASM worker loader supplies the proj4rs imports", async () => {
-  const wasm = await loadCopcWasmWorker(await getCopcWasmBinary());
+  const wasm = await loadCopcWasmWorker(await getCopcWasmModule());
   const wktBytes = new TextEncoder().encode(WGS84_GEOGRAPHIC_WKT);
   const wktPointer = wasm.alloc_bytes(wktBytes.byteLength);
   new Uint8Array(wasm.memory.buffer, wktPointer, wktBytes.byteLength).set(

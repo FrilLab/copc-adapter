@@ -10,7 +10,7 @@ import type {
   RustCopcDecodeWorkerResult,
 } from "./rustCopcDecodeWorkerProtocol";
 import type { CopcWorkerDiagnostics } from "./backend/types";
-import { getCopcWasmBinary } from "../wasm/copcWasm";
+import { getCopcWasmModule } from "../wasm/copcWasm";
 import { resolveMaxRangeBytes } from "./range/types";
 import { resolveHeightOffsetMeters } from "../coordinates/transform/heightOffset";
 
@@ -549,7 +549,7 @@ export class RustCopcDecodeWorkerPool {
       slot.phase = "initializing";
       try {
         const metadata = this.metadata!.slice().buffer;
-        const wasm = (await getCopcWasmBinary()).slice().buffer;
+        const wasm = await getCopcWasmModule();
         if (this.destroyed || slot.current !== entry) return;
         slot.worker.postMessage(
           {
@@ -562,7 +562,7 @@ export class RustCopcDecodeWorkerPool {
             maxRangeBytes: this.maxRangeBytes,
             heightOffsetMeters: this.heightOffsetMeters,
           },
-          [metadata, wasm],
+          [metadata],
         );
       } catch (error: unknown) {
         this.handleWorkerFailure(

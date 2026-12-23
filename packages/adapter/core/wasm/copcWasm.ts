@@ -1,4 +1,4 @@
-import { rawWasmImports } from "./copcWasmImports";
+import { instantiateCopcWasm } from "./copcWasmImports";
 
 /**
  * TypeScript view of the package's Rust/WASM C-compatible exports.
@@ -219,12 +219,42 @@ async function getBundledWasmUrl(): Promise<URL> {
   return bundledWasmUrlPromise;
 }
 
-let wasmBinaryPromise: Promise<Uint8Array> | undefined;
+let wasmModulePromise: Promise<WebAssembly.Module> | undefined;
 
-/** Load the package-owned Rust/WASM bytes without instantiating them. */
-export async function getCopcWasmBinary(): Promise<Uint8Array> {
-  if (!wasmBinaryPromise) wasmBinaryPromise = loadWasmBinary();
-  return wasmBinaryPromise;
+/**
+ * Load and compile the package-owned Rust/WASM asset once without
+ * instantiating it. The compiled module can be shared with decode workers, so
+ * they never compile bytes received in a message.
+ *
+ * @throws `CopcWasmError` with the fetch or compile stage and original cause.
+ */
+export async function getCopcWasmModule(): Promise<WebAssembly.Module> {
+  if (!wasmModulePromise) wasmModulePromise = compileWasmModule();
+  return wasmModulePromise;
+}
+
+async function compileWasmModule(): Promise<WebAssembly.Module> {
+  let binary: Uint8Array;
+  try {
+    binary = await loadWasmBinary();
+  } catch (error: unknown) {
+    if (error instanceof CopcWasmError) throw error;
+    throw new CopcWasmError(
+      "fetch",
+      "Failed to load the COPC Rust/WASM module",
+      { cause: error },
+    );
+  }
+
+  try {
+    return await WebAssembly.compile(binary as unknown as BufferSource);
+  } catch (error: unknown) {
+    throw new CopcWasmError(
+      "compile",
+      "Failed to compile the COPC Rust/WASM module",
+      { cause: error },
+    );
+  }
 }
 
 function isBrowser(): boolean {
@@ -277,38 +307,9 @@ async function loadWasmBinary(): Promise<Uint8Array> {
 export async function loadCopcWasm(): Promise<CopcWasmExports> {
   if (!wasmPromise) {
     wasmPromise = (async () => {
-      let binary: Uint8Array;
+      const module = await getCopcWasmModule();
       try {
-        binary = await getCopcWasmBinary();
-      } catch (error: unknown) {
-        if (error instanceof CopcWasmError) throw error;
-        throw new CopcWasmError(
-          "fetch",
-          "Failed to load the COPC Rust/WASM module",
-          { cause: error },
-        );
-      }
-
-      let module: WebAssembly.Module;
-      try {
-        module = await WebAssembly.compile(binary as unknown as BufferSource);
-      } catch (error: unknown) {
-        throw new CopcWasmError(
-          "compile",
-          "Failed to compile the COPC Rust/WASM module",
-          { cause: error },
-        );
-      }
-
-      try {
-        const rawImports = rawWasmImports(module);
-        const instance = await WebAssembly.instantiate(
-          module,
-          rawImports.imports,
-        );
-        const exports = instance.exports as unknown as CopcWasmExports;
-        rawImports.setMemory(exports.memory);
-        return exports;
+        return await instantiateCopcWasm(module);
       } catch (error: unknown) {
         throw new CopcWasmError(
           "instantiate",

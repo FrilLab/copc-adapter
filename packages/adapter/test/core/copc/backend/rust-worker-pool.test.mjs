@@ -183,6 +183,7 @@ test("Rust decode worker pool passes the configured range limit to workers", asy
   assert.equal(harness.initializations[0].maxRangeBytes, 128 * 1024 * 1024);
   assert.equal(harness.initializations[0].heightOffsetMeters, -22.5);
   assert.equal(harness.initializations[0].resolvedWkt, "PROJCS[\"EVLR CRS\"]");
+  assert.ok(harness.initializations[0].wasm instanceof WebAssembly.Module);
   pool.destroy();
 });
 
