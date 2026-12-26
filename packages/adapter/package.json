@@ -48,7 +48,7 @@
     "build": "npm run build:library",
     "clean:library": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\"",
     "build:library": "npm run clean:library && npm run prepare-library-assets && vite build --config vite.lib.config.ts && tsc -p tsconfig.lib.json && node scripts/fix-declaration-specifiers.mjs && npm run finalize-library-assets",
-    "build:library:ci": "npm run clean:library && node ../../scripts/copy-laz-perf.mjs && vite build --config vite.lib.config.ts && tsc -p tsconfig.lib.json && node scripts/fix-declaration-specifiers.mjs && npm run finalize-library-assets",
+    "build:library:ci": "npm run clean:library && vite build --config vite.lib.config.ts && tsc -p tsconfig.lib.json && node scripts/fix-declaration-specifiers.mjs && npm run finalize-library-assets",
     "prepack": "npm run build:library",
     "typecheck": "tsc --noEmit",
     "benchmark:renderer": "node --import tsx scripts/renderer-performance-benchmark.mjs",
@@ -65,7 +65,7 @@
     "coverage": "npm run prepare-copc-adapter-wasm && node scripts/run-tests.mjs --coverage",
     "coverage:raw": "node scripts/run-tests.mjs --coverage",
     "prepare-copc-adapter-wasm": "node scripts/build-copc-adapter-wasm.mjs",
-    "prepare-library-assets": "npm run prepare-copc-adapter-wasm && node ../../scripts/copy-laz-perf.mjs",
+    "prepare-library-assets": "npm run prepare-copc-adapter-wasm",
     "finalize-library-assets": "node scripts/finalize-library-assets.mjs"
   },
   "devDependencies": {
@@ -74,13 +74,13 @@
     "@types/node": "^26.6.12",
     "@types/three": "^0.186.0",
     "cesium": "^1.148.1",
+    "copc": "^0.0.9",
     "three": "^0.186.0",
     "tsx": "^4.23.16",
     "typescript": "~7.0.2",
     "vite": "^8.4.4"
   },
   "dependencies": {
-    "copc": "^0.0.9",
     "proj4": "^2.23.0"
   },
   "peerDependencies": {

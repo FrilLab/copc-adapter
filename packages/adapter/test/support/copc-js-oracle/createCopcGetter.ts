@@ -1,12 +1,16 @@
 import { Getter } from "copc";
-import { HttpRangeByteSource } from "../range/httpRangeSource";
-import { BlobByteSource } from "../range/blobByteSource";
-import type { CopcInputSource, RandomAccessByteSource } from "../range/types";
+import { HttpRangeByteSource } from "../../../core/copc/range/httpRangeSource";
+import { BlobByteSource } from "../../../core/copc/range/blobByteSource";
+import type { CopcInputSource, RandomAccessByteSource } from "../../../core/copc/range/types";
 import {
   ProjectOwnedByteSource,
   RangeRequestDiagnosticsRecorder,
-} from "../range/requestDiagnostics";
-import type { RangeReadOptions, RangeValidationPolicy } from "../range/types";
+} from "../../../core/copc/range/requestDiagnostics";
+import {
+  getCopcSourceIdentity,
+  isBlobSource,
+} from "../../../core/copc/range/sourceIdentity";
+import type { RangeReadOptions, RangeValidationPolicy } from "../../../core/copc/range/types";
 
 export type CopcRangeGetter = (
   begin: number,
@@ -31,39 +35,6 @@ function isHttpSource(source: string): boolean {
 
 function isBrowser(): boolean {
   return typeof window !== "undefined";
-}
-
-export function isBlobSource(source: unknown): source is Blob {
-  return typeof Blob !== "undefined" && source instanceof Blob;
-}
-
-function isRandomAccessByteSource(
-  source: unknown,
-): source is RandomAccessByteSource {
-  if (!source || typeof source !== "object") return false;
-  const candidate = source as Partial<RandomAccessByteSource>;
-  return (
-    typeof candidate.source === "string" &&
-    candidate.source.length > 0 &&
-    typeof candidate.readRange === "function" &&
-    typeof candidate.readRanges === "function" &&
-    typeof candidate.size === "function"
-  );
-}
-
-export function getCopcSourceIdentity(source: CopcInputSource): string {
-  if (typeof source === "string") return source;
-  if (isBlobSource(source)) {
-    return typeof File !== "undefined" && source instanceof File && source.name
-      ? `file://${encodeURIComponent(source.name)}`
-      : "blob://local-copc";
-  }
-  if (!isRandomAccessByteSource(source)) {
-    throw new TypeError(
-      "COPC source must be a URL, Blob/File, or RandomAccessByteSource",
-    );
-  }
-  return source.source;
 }
 
 export function createCopcGetter(

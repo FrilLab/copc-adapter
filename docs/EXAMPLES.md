@@ -36,8 +36,8 @@ layer.attachTo(viewer);
 The same `url` field accepts an HTTP(S) URL or a browser `File`/`Blob`.
 Omitting appearance options uses fixed cyan points at 3 pixels. Both renderer
 examples select Rust/WASM when `backend` is omitted. On npm 0.8.0, add
-`backend: 'rust'` explicitly. To keep the earlier JavaScript behavior during
-the transition, set `backend: 'copc-js'`.
+`backend: 'rust'` explicitly. Later versions no longer accept
+`backend: 'copc-js'`.
 
 ### Custom elevation colors
 

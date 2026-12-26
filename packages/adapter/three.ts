@@ -18,17 +18,12 @@ export {
 } from "./core/copc/errors";
 export type { CopcBackendErrorCode, CopcLoadStage } from "./core/copc/errors";
 export {
-  CopcJsBackend,
-  copcJsBackend,
-} from "./core/copc/backend/copcJsBackend";
-export {
   RustCopcBackend,
   rustCopcBackend,
 } from "./core/copc/backend/rustCopcBackend";
 export type {
   CopcBackendName,
   CopcBackendSelection,
-  CopcJsBackendOptions,
   RustByteSourceFactory,
   RustCopcBackendOptions,
 } from "./core/copc/backend";

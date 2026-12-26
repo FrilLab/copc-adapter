@@ -264,8 +264,9 @@ URL sources. To inspect a URL source before loading a layer, call
 `probeCopcSource(url)`; it performs a bounded prefix probe and returns
 structured Range, CORS-observability, LAS/COPC, and warning fields without
 downloading the whole file. Supported color modes are `fixed`,
-`elevation`, `rgb`, `intensity`, and `classification`. Rust/WASM is the default. Specify `backend: 'copc-js'`
-for the JavaScript compatibility path. Applications must serve the packaged
+`elevation`, `rgb`, `intensity`, and `classification`. Rust/WASM is the only
+built-in backend; pass a `CopcBackend` object to inject your own. The former
+`backend: 'copc-js'` selection now throws a `TypeError`. Applications must serve the packaged
 WASM asset and allow the Worker bootstrap in browser deployments. Rust/WASM
 failures are surfaced to the caller.
 

@@ -86,7 +86,12 @@ export const OPTION_SCHEMA = [
     control: "select",
     presentation: { controlId: "backend-control", ariaLabel: "COPC backend", widget: "segmented" },
     choices: [
-      { value: "copc-js", label: "JavaScript" },
+      {
+        // Published releases before the removal still ship this backend.
+        value: "copc-js",
+        label: "JavaScript",
+        requiredCapabilities: ["backend.copc-js"],
+      },
       {
         value: "rust",
         label: "Rust / WASM",

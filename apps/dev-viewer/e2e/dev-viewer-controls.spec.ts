@@ -92,13 +92,11 @@ declare global {
   }
 }
 
-test("switches renderer and backend, applies controls, and inspects a Three point", async ({
+test("switches renderer, applies controls, and inspects a Three point", async ({
   page,
 }) => {
   test.setTimeout(240_000);
-  // Start on the compatibility backend so the later Rust selection is a real
-  // backend replacement, independently of the workspace default.
-  await page.goto("/?backend=copc-js");
+  await page.goto("/");
   await page
     .locator(".dev-control-section")
     .filter({ has: page.getByText("Camera presets", { exact: true }) })
@@ -112,12 +110,13 @@ test("switches renderer and backend, applies controls, and inspects a Three poin
   await expect(rendererGroup).toBeVisible();
   await expect(backendGroup).toBeVisible();
   await expect(
-    backendGroup.getByRole("radio", { name: "JavaScript" }),
+    backendGroup.getByRole("radio", { name: "Rust / WASM" }),
   ).toHaveAttribute("aria-checked", "true");
+  await expect(backendGroup.getByRole("radio")).toHaveCount(1);
   await expect(page.locator("#source-status")).toContainText("Ready");
   await expect
     .poll(() => page.evaluate(() => window.__COPC_DEV_VIEWER__?.getSnapshot()?.backend))
-    .toBe("copc-js");
+    .toBe("rust");
   await expect(
     page.getByRole("radiogroup", { name: "Camera presets" }),
   ).toHaveCount(1);
@@ -413,8 +412,6 @@ test("switches renderer and backend, applies controls, and inspects a Three poin
     .toBe("elevation");
   await expect(page.locator("#source-status")).toContainText("Ready");
 
-  await backendGroup.getByRole("radio", { name: "Rust / WASM" }).click();
-  await page.getByRole("button", { name: "Apply Settings" }).click();
   await expect
     .poll(async () =>
       page.evaluate(() => window.__COPC_DEV_VIEWER__?.getSnapshot()?.backend),

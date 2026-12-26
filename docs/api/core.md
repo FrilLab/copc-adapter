@@ -38,7 +38,7 @@ usable default.
 | Setting | Public type and requiredness | Effective default | Core | Cesium | Three | Resolution, impact, and disposition |
 | --- | --- | --- | --- | --- | --- | --- |
 | `url` | `CopcInputSource`, required | Required | Yes | Yes | Yes | Accepts a URL, browser `Blob`/`File`, or `RandomAccessByteSource`. A local source must still contain COPC hierarchy metadata; ordinary LAS/LAZ is unsupported. Keep. |
-| `backend` | `CopcBackendSelection`, optional | `rust` | Yes | Yes | Yes | Explicit `copc-js` and injected backends are supported. Backend failures are surfaced to the caller. |
+| `backend` | `CopcBackendSelection`, optional | `rust` | Yes | Yes | Yes | Injected backends are supported; the removed `copc-js` selector throws. Backend failures are surfaced to the caller. |
 | `decoder` | `CopcPointDecoder`, optional | Built-in WASM decoder only when a source returns point views instead of direct buffers | Yes | Yes | Yes | Direct-buffer backends can bypass the decoder. An injected decoder is used for view-backed sources. Keep advanced. |
 | `pointFields` | `CopcPointFieldSelection`, optional | `position` in Core; see `attributeLoading` in Cesium | Yes | Yes | No | Core callers and Cesium can request standard `rgb`, `intensity`, and `classification` fields. In Cesium required mode these fields are retained alongside the initial style requirements. Three requests fields required by `colorMode`. Extra dimensions remain separately explicit. |
 | `colorMode` | `CopcColorMode`, optional | `fixed` (cyan fallback) | No | Yes | Yes | Other modes are `elevation`, `rgb`, `intensity`, `classification`, and `dimension`. Dimension mode requires a `dimension` style below. Keep. |
@@ -78,9 +78,9 @@ attributes the Three adapter requests. Cesium defaults to all standard style fie
 `attributeLoading: 'required'` to retain only fields needed by its initial
 style and optional initial classification filter. This reduces retained
 attribute buffers and, with the Rust backend, skips unrequested LAS attribute
-decompression. The copc-js backend still decodes a complete point view, so its
-required-only mode reduces prepared and retained attribute buffers but does
-not skip LAZ attribute decompression.
+decompression. An injected backend that returns point views decides how much it
+decodes; required-only mode then reduces prepared and retained attribute
+buffers but may not skip LAZ attribute decompression.
 
 ### Streaming selection options
 
@@ -147,7 +147,6 @@ defaults; references point to their detailed contract and example below.
 | `CopcPointLoadOptions` (root, `/cesium`, `/three`) | Optional `signal?: AbortSignal`, `performanceObserver?: CopcPerformanceObserver \| null`. `undefined` inherits the source observer; `null` suppresses it. | Core backend boundary; adapters use these internally | Cancellation and diagnostic routing only. See [Backend and point contracts](#backend-and-point-contracts). | Keep. |
 | `CopcHierarchyPageLoadOptions` (root, `/cesium`) | Optional `performanceObserver?: CopcPerformanceObserver \| null`; `undefined` inherits the source observer and `null` suppresses it. | Core hierarchy boundary; Three consumers can use source-wide diagnostics | Per-page diagnostic routing only. See [Backend and point contracts](#backend-and-point-contracts). | Keep. |
 | `RangeReadOptions` (root, `/cesium`, `/three`) | Optional `signal?: AbortSignal`; omitted means no per-read cancellation override. | Shared source boundary | Cancels only that read; shared cached source work can remain reusable. See [Direct source utilities](#direct-source-utilities). | Keep. |
-| `CopcJsBackendOptions` (root, `/cesium`, `/three`) | Optional `extraDimensions?: CopcExtraDimensionSelection`; omitted means no nonstandard dimensions are read. | All entrypoints; only `copc-js` | Extra decoded dimensions increase retained point-cache memory. See [Extra schema dimensions](#extra-schema-dimensions). | Keep opt-in. |
 | `RustCopcBackendOptions` (root, `/cesium`, `/three`) | Optional `createByteSource?: RustByteSourceFactory` and `extraDimensions?: CopcExtraDimensionSelection`; omitted uses built-in source handling and reads no nonstandard dimensions. | All entrypoints via an explicit `RustCopcBackend` object | Source bridge plus opt-in field selection. There is no silent backend fallback. See [Backend and point contracts](#backend-and-point-contracts) and [Extra schema dimensions](#extra-schema-dimensions). | Keep opt-in. |
 | `GtxGeoidGridOptions` (root, `/cesium`, `/three`) | Required `gridId: string`, `sourceVerticalCrs: string`, `targetVerticalCrs: 'EPSG:4979'`, `horizontalCrs: 'EPSG:4326'`, `referenceEllipsoid: 'WGS84'`, `sha256: string`, `valueUnit: VerticalGridValueUnit`, `valueConvention: 'ellipsoidal-minus-orthometric'`, and `noDataValue: number \| null`. Optional `interpolation?: 'bilinear'` defaults to `bilinear`; `maxGridBytes?: number` defaults to `256 MiB` with `512 MiB` hard limit; `requiresMatchedEpoch?: boolean` defaults false; `sourceCoordinateEpoch?: number` and `gridReferenceEpoch?: number` are omitted unless applicable. | Shared coordinate pipeline | Caller assertions are verified against grid bytes and COPC WKT where possible; bad metadata or uncovered samples fail preparation. See [Explicit vertical CRS grid conversion](/api/coordinates#explicit-vertical-crs-grid-conversion). | Keep opt-in. |
 | `NgaEgm2008GridOptions` (root, `/cesium`, `/three`) | Optional `maxGridBytes?: number`, default `256 MiB`, hard limit `512 MiB`. | Shared coordinate pipeline | Resource bound for the pinned NGA grid loader. See [NGA EGM2008 2.5-minute grid](/api/coordinates#nga-egm2008-25-minute-grid). | Keep opt-in. |
@@ -385,7 +384,7 @@ real-source integration are documented in
 
 | Capability | Existing implementation | Public API in 0.8.0 candidate | Scope and limitation |
 | --- | --- | --- | --- |
-| Open HTTP and File/Blob sources | Existing `CopcBackend`, `CopcContext`, and Range sources | `createCopcContext()` returns `CopcNodeSource` from `@frillab/copc-adapter/core` | Default Rust/WASM and explicit `copc-js` backends; caller-owned random access is supported |
+| Open HTTP and File/Blob sources | Existing `CopcBackend`, `CopcContext`, and Range sources | `createCopcContext()` returns `CopcNodeSource` from `@frillab/copc-adapter/core` | Built-in Rust/WASM and injected backends; caller-owned random access is supported |
 | Traverse root and lazy hierarchy pages | Existing `CopcSource`, parser, and `HierarchyLoader` | `CopcContext` page methods plus `HierarchyLoader` | Page queries accept a hard `maxPages`; unresolved children remain `childrenComplete: false` |
 | Load one node and select fields | Existing point view, buffer, and prepared paths | `loadPreparedNodeData(node, fields, options)` | Position is required; standard fields report actual availability; named Extra Bytes must be configured at open and may be narrowed per request |
 | Prepare WGS84 ECEF Float64 | Rust fused preparation and existing JS transform pipeline | `CopcPreparedNodeData.pointData` | Returns the A-shaped `PreparedPointData` buffers without Direct layer cache conversion |
@@ -420,7 +419,7 @@ import {
   HierarchyLoader,
 } from '@frillab/copc-adapter/core';
 
-const source = await createCopcContext('/data/autzen.copc.laz', 'copc-js', {
+const source = await createCopcContext('/data/autzen.copc.laz', 'rust', {
   extraDimensions: ['leg_id'],
   heightOffsetMeters: 0,
 });
@@ -482,8 +481,6 @@ point buffers. It does not expose `copc` or renderer types.
 
 The current backend selection is:
 
-- `copc-js`: the explicitly selected JavaScript compatibility backend. It uses the `copc` implementation
-  for metadata, hierarchy, and point-view loading.
 - `rust`: the default Rust/WASM backend. The current path uses Rust for
   LAS/COPC metadata and hierarchy interpretation plus LAS 1.4 point/LAZ
   decoding and requested-field extraction. Streaming node loads additionally
@@ -503,9 +500,7 @@ height offset.
 
 Omitting `backend` on either renderer, the streaming core, or a
 source/context helper selects Rust/WASM. Explicit `backend: 'rust'` and injected
-backend objects keep their existing behavior. To retain the previous default
-during the transition, pass `backend: 'copc-js'` to the layer or streaming core,
-or use `createCopcContext(source, 'copc-js')` for source helpers. Pass the open
+backend objects keep their existing behavior. Pass an open
 context to metadata, hierarchy, or point helpers and close it when finished.
 Node callers can pass an on-disk file path. Local file reads remain bounded
 by the source's byte and concurrency limits.
@@ -517,14 +512,33 @@ When deploying a browser bundle, preserve the generated
 through `worker-src` and permit WebAssembly compilation. When the browser
 does not provide Worker support, Rust/WASM decodes on the main thread. Worker
 startup, WASM loading or compilation, and unsupported input failures surface
-as structured errors without switching to JavaScript. The compatibility backend
-also uses the packaged WASM module for interleaving decoded coordinates, so
-selecting `copc-js` does not bypass a missing WASM asset.
+as structured errors without switching backends. Injected point-view backends
+also use the packaged WASM module to interleave decoded coordinates.
+
+#### Migrating from `copc-js`
+
+The JavaScript backend was removed after npm 0.8.0:
+
+| Before | After |
+| --- | --- |
+| `backend: 'copc-js'` | Omit `backend`, or pass `'rust'` |
+| `createCopcContext(source, 'copc-js')` | `createCopcContext(source)` |
+| `copcJsBackend` | `rustCopcBackend` |
+| `new CopcJsBackend({ extraDimensions })` | `new RustCopcBackend({ extraDimensions })` |
+| `CopcJsBackendOptions` | `RustCopcBackendOptions` |
+
+An untyped `'copc-js'` or unknown selector throws a `TypeError` before any
+source access; it is never reinterpreted as Rust. The package no longer
+installs `copc` or ships `laz-perf.wasm`, so remove any deployment rule that
+copies that file. An application that still needs `copc` can install it and
+wrap it in its own `CopcBackend`. LAS 1.4 point formats 6, 7, and 8 are
+supported. `proj4` remains a runtime dependency for public coordinate helpers
+and injected point-view backends.
 
 Rust groups node decoding, CRS transformation, ECEF preparation, and
 statistics in one job. First load pays WASM compilation and initialization
 costs; cached initialization and Worker reuse can change warm-load behavior.
-Both backends use the project's shared range, streaming, and decoded-cache
+The backend uses the project's shared range, streaming, and decoded-cache
 policies. Review the supported WKT/CRS matrix when migrating a dataset.
 See the [readiness record](../proposals/issue-468-rust-only-readiness.md)
 and [transition issue](https://github.com/FrilLab/copc-adapter/issues/469).
@@ -532,7 +546,7 @@ and [transition issue](https://github.com/FrilLab/copc-adapter/issues/469).
 ### Extra schema dimensions
 
 COPC files can carry dimensions beyond the standard LAS point record, such as
-LAS extra bytes like `leg_id` or `CE`. Either built-in backend can read them
+LAS extra bytes like `leg_id` or `CE`. The Rust backend reads them
 when constructed with `extraDimensions`:
 
 ```ts
@@ -553,10 +567,9 @@ const layer = new CopcCesiumLayer({
   `maxPointCacheBytes`. Request only what you need.
 - A dimension referenced by the constructor's `dimension` or
   `dimensionFilter` is requested automatically. Additional names in
-  `extraDimensions` are useful for picking or later Cesium restyling. The
-  existing `new CopcJsBackend({ extraDimensions })` and new
-  `new RustCopcBackend({ extraDimensions })` configurations are supported and
-  are combined with names requested by the layer.
+  `extraDimensions` are useful for picking or later Cesium restyling. Names
+  passed to `new RustCopcBackend({ extraDimensions })` are combined with names
+  requested by the layer.
 - The picked point reports them as `CopcPointInspection.dimensions`. Values are
   `number`, except 64-bit integer dimensions, which are `bigint` so identifiers
   above `Number.MAX_SAFE_INTEGER` stay exact. Scaled 64-bit integers are read
@@ -566,14 +579,14 @@ const layer = new CopcCesiumLayer({
   numeric NoData sentinel provided by the selected parser. A `noDataExact`
   string preserves 64-bit integer sentinels beyond JavaScript's safe integer
   range.
-- Both backends support numeric styling/filtering for scalar signed/unsigned
+- The backend supports numeric styling/filtering for scalar signed/unsigned
   8-/16-/32-bit integer and 32-/64-bit float Extra Bytes. Scale/offset are
   applied to both displayed and inspected values; numeric NoData is treated as
   missing automatically. 64-bit integer values remain `bigint` for exact
   inspection, but numeric style/filter requests reject them. Vector descriptors
   and untyped byte fields are retained in metadata but explicitly rejected
   when requested for numeric decoding. The backend never silently falls back
-  to `copc-js`.
+  to another implementation.
 
 `CopcPointFieldSelection` is a `ReadonlySet` of `position`, `intensity`,
 `classification`, and `rgb`. `CopcPointView.availableFields` reports fields

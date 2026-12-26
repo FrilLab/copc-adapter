@@ -11,6 +11,7 @@ import {
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { assertNoJavaScriptBackendRuntime } from "./lib/packed-candidate-provenance.mjs";
 
 const repositoryDirectory = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -202,6 +203,13 @@ if (typeof core.CopcContext.prototype.getConservativeNodeEcefBounds !== "functio
 }
 
 const fixture = ${JSON.stringify(path.join(repositoryDirectory, "crates/core/tests/fixtures/rust-only-golden-pf8.copc.laz"))};
+for (const name of ["CopcJsBackend", "copcJsBackend"]) {
+  if (name in core) throw new Error("Removed Core export is still present: " + name);
+}
+await assert.rejects(core.createCopcContext(fixture, "copc-js"), {
+  name: "TypeError",
+  message: /'copc-js' COPC backend was removed/,
+});
 const rustDefault = await core.createCopcContext(fixture);
 try {
   assert.equal(rustDefault.getMetadata().pointCount, 4);
@@ -305,6 +313,18 @@ try {
   if (existsSync(path.join(consumerDirectory, "node_modules/@frillab/copc-tiles-validate"))) {
     throw new Error("Clean Adapter Core consumer unexpectedly installed the Tiles test validator");
   }
+  assertNoJavaScriptBackendRuntime({
+    candidateManifest: JSON.parse(
+      (await run("tar", ["-xOzf", packagePath, "package/package.json"])).stdout,
+    ),
+    installedLock: JSON.parse(
+      await readFile(
+        path.join(consumerDirectory, "node_modules/.package-lock.json"),
+        "utf8",
+      ),
+    ),
+    packedEntries,
+  });
   for (const renderer of ["cesium", "three"]) {
     if (
       existsSync(path.join(consumerDirectory, "node_modules", renderer))

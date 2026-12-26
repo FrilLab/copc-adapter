@@ -19,5 +19,5 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["core", "cesium", "three", "test/core/coordinates/boundary-types.ts"]
+  "include": ["core", "cesium", "three", "test/core/coordinates/boundary-types.ts", "test/support/copc-js-oracle"]
 }

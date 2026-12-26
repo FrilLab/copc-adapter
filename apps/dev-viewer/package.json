@@ -8,9 +8,9 @@
     "demo:fixture": "node scripts/create-demo-copc.mjs",
     "demo:projected-fixture": "node scripts/create-demo-copc.mjs --projected",
     "demo:projected-ellipsoidal-fixture": "node scripts/create-demo-copc.mjs --projected-ellipsoidal",
-    "dev:ci": "npm run prepare-laz-perf && vite",
+    "dev:ci": "vite",
     "build": "npm run typecheck && npm run prepare-assets && vite build",
-    "build:ci": "npm run typecheck && npm run prepare-laz-perf && vite build",
+    "build:ci": "npm run typecheck && vite build",
     "typecheck": "npm --prefix ../../packages/adapter run build:library && tsc --noEmit",
     "test": "npm run test:unit",
     "test:unit": "node --import tsx --test test/*.test.mjs ../shared/schema/test/*.test.mjs ../shared/config/test/*.test.mjs ../shared/codegen/test/*.test.mjs ../shared/diagnostics/test/*.test.mjs ../shared/inspection/test/*.test.mjs ../shared/workbench/test/*.test.mjs",
@@ -24,8 +24,7 @@
     "test:soak:smoke": "COPC_RUN_STREAMING_SOAK=1 COPC_SOAK_ALLOW_SHORT=1 COPC_SOAK_MINUTES=2 COPC_SOAK_SAMPLE_INTERVAL_MS=15000 playwright test e2e/copc-streaming-soak.spec.ts --workers=1 --reporter=line",
     "test:soak:three": "COPC_RUN_THREE_LIFECYCLE=1 playwright test e2e/three-layer-lifecycle-validation.spec.ts --workers=1 --reporter=line",
     "preview": "vite preview",
-    "prepare-assets": "npm --prefix ../../packages/adapter run prepare-copc-adapter-wasm && npm run prepare-laz-perf",
-    "prepare-laz-perf": "node ../../scripts/copy-laz-perf.mjs --viewer"
+    "prepare-assets": "npm --prefix ../../packages/adapter run prepare-copc-adapter-wasm"
   },
   "devDependencies": {
     "@frillab/copc-adapter": "file:../../packages/adapter",

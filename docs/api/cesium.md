@@ -263,9 +263,9 @@ decoded cache. The library does not draw a DOM focus guide. The Three.js layer
 uses the same named strategy option; its layer facade does not yet expose a
 focus setter.
 
-- `backend`: `'copc-js' | 'rust' | CopcBackend`. Default: `'copc-js'`.
-  `'rust'` explicitly selects the Rust/WASM backend. Backend failures are not
-  silently retried through `copc-js`.
+- `backend`: `'rust' | CopcBackend`. Default: `'rust'`, the Rust/WASM backend.
+  Backend failures are not silently retried through another backend. The removed
+  `'copc-js'` selector throws a `TypeError` when the layer is constructed.
 - `decoder`: optional `CopcPointDecoder` used when a source returns a point
   view rather than a direct point buffer. The default is the bundled
   Rust/WASM-backed XYZ interleaver; the Rust backend's direct buffer path is

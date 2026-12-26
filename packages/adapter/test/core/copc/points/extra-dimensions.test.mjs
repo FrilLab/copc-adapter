@@ -5,10 +5,12 @@ import { getCopcPointFieldSelection } from "../../../../index.ts";
 import {
   resolveCopcJsRequestExtraDimensions,
   toCopcPointView,
-} from "../../../../core/copc/backend/copcJsBackend.ts";
+} from "../../../support/copc-js-oracle/copcJsBackend.ts";
 import {
   createExtraDimensionReaders,
   mapCopcExtraDimensionMetadata,
+} from "../../../support/copc-js-oracle/extraDimensionReaders.ts";
+import {
   mapRustCopcExtraDimensionMetadata,
   resolveCopcExtraDimensionRequest,
   resolveCopcExtraDimensionSelection,
@@ -381,7 +383,7 @@ test("point inspection reports requested extra dimensions for the picked point",
     { nodeKey: "0-0-0-0", pointIndex: 0 },
     { level: 0 },
     points,
-    "copc-js",
+    "custom",
   );
   assert.deepEqual(inspection.dimensions, { leg_id: LARGE_ID, ce: 1.5 });
 
@@ -389,7 +391,7 @@ test("point inspection reports requested extra dimensions for the picked point",
     { nodeKey: "0-0-0-0", pointIndex: 1 },
     { level: 0 },
     { ...points, attributes: { intensity: new Uint16Array([1, 2]) } },
-    "copc-js",
+    "custom",
   );
   assert.equal(withoutExtra.dimensions, undefined);
 });
@@ -408,7 +410,7 @@ test("point inspection preserves an extra dimension named __proto__", () => {
     { nodeKey: "0-0-0-0", pointIndex: 0 },
     { level: 0 },
     points,
-    "copc-js",
+    "custom",
   );
 
   assert.equal(Object.getPrototypeOf(inspection.dimensions), Object.prototype);

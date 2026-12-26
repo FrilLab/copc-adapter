@@ -33,7 +33,7 @@ import { createNodeFileByteSource } from "../range/nodeFileByteSource";
 import {
   getCopcSourceIdentity,
   isBlobSource,
-} from "../getter/createCopcGetter";
+} from "../range/sourceIdentity";
 import type { CopcInputSource } from "../range/types";
 import {
   mergeCopcExtraDimensionSelections,

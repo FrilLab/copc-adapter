@@ -30,12 +30,15 @@ export type CameraPreset = WorkbenchCameraPreset;
 /** Complete Dev Viewer configuration, including developer-only settings. */
 export type DevViewerConfig = Omit<
   WorkbenchLayerConfig,
+  | "backend"
   | "maxDepth"
   | "maxScreenSpaceError"
   | "maxRenderDistanceMeters"
   | "motionLookahead"
   | "rangeValidation"
 > & {
+  /** The workspace adapter ships only the Rust/WASM built-in backend. */
+  readonly backend: "rust";
   /** Schema options that have no legacy flat field in this host config. */
   schemaOptionValues?: Readonly<Record<string, unknown>>;
   renderer: RenderingEngine;
@@ -218,8 +221,8 @@ export function validateDevViewerConfig(
       return "Enter a valid HTTP or HTTPS Cesium Terrain service root URL.";
     }
   }
-  if (config.backend !== "copc-js" && config.backend !== "rust") {
-    return "Choose JavaScript or Rust / WASM as the decoding backend.";
+  if (config.backend !== "rust") {
+    return "Choose Rust / WASM as the decoding backend.";
   }
   if (
     !Number.isFinite(config.pointSize) ||

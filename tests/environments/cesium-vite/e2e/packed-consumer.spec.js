@@ -137,7 +137,7 @@ async function loadRustPage(page, query = "?mode=rgb") {
   };
 }
 
-test("the default Rust backend surfaces a missing WASM asset and JavaScript works after asset restoration", async ({ page }) => {
+test("the default Rust backend surfaces a missing WASM asset and recovers after asset restoration", async ({ page }) => {
   await page.addInitScript(() => {
     if (!new URLSearchParams(location.search).has("backend")) {
       Object.defineProperty(window, "Worker", { configurable: true, value: undefined });
@@ -152,12 +152,10 @@ test("the default Rust backend surfaces a missing WASM asset and JavaScript work
     lastError: expect.stringMatching(/CopcBackendError.*wasm/iu),
   });
 
-  // copc-js also uses the packaged WASM for interleaving decoded coordinates.
-  // Restore the shared asset before testing explicit compatibility selection.
   await page.unroute(rustAsset);
-  await page.goto("/?backend=copc-js");
+  await page.goto("/?backend=rust");
   await expect.poll(() => state(page)).toMatchObject({
-    backend: "copc-js",
+    backend: "rust",
     lifecycle: "ready",
   });
   await expect.poll(async () => (await state(page)).renderedPointCount).toBeGreaterThan(0);
@@ -365,7 +363,7 @@ test("packed Cesium required mode retains requested attributes and rejects unava
   let allRustRenderedNodeKeys;
   let allRustRenderedPointCount;
 
-  for (const backend of ["rust", "copc-js"]) {
+  for (const backend of ["rust", "custom"]) {
     if (backend === "rust") {
       await page.goto("/?backend=rust&mode=rgb");
       await expect
@@ -954,7 +952,7 @@ test("compares fixed and spacing-aware point sizes in close and far packed Cesiu
 test("browser Blob source matches the URL source hierarchy and decoded points", async ({
   page,
 }) => {
-  await page.goto("/?backend=copc-js");
+  await page.goto("/?backend=rust");
   await expect.poll(() => state(page)).toMatchObject({ lifecycle: "ready" });
   await page.evaluate(() => {
     const input = document.createElement("input");
@@ -1052,7 +1050,7 @@ test("processes Cesium camera input while packed Rust Workers prepare Autzen nod
   expect(consoleErrors).toEqual([]);
 });
 
-test("keeps elevation styling and the copc-js backend available to consumers", async ({
+test("keeps elevation styling and injected backends available to consumers", async ({
   page,
 }) => {
   const rust = await loadRustPage(page, "?backend=rust&mode=elevation");
@@ -1068,36 +1066,49 @@ test("keeps elevation styling and the copc-js backend available to consumers", a
     ),
   ).toBe(true);
 
-  const jsPageErrors = [];
-  const jsConsoleErrors = [];
-  page.on("pageerror", (error) => jsPageErrors.push(error));
+  const customPageErrors = [];
+  const customConsoleErrors = [];
+  page.on("pageerror", (error) => customPageErrors.push(error));
   page.on("console", (message) => {
     if (message.type() === "error") {
-      jsConsoleErrors.push(message.text());
+      customConsoleErrors.push(message.text());
     }
   });
-  await page.goto("/?backend=copc-js&mode=rgb");
+  await page.goto("/?backend=custom&mode=rgb");
   await expect
     .poll(() => state(page))
     .toMatchObject({
       lifecycle: "ready",
-      backend: "copc-js",
+      backend: "custom",
       metadata: { pointCount: 10653336 },
     });
   await expect
     .poll(async () => (await state(page)).renderedPointCount)
     .toBeGreaterThan(0);
-  const jsState = await state(page);
-  expect(jsState.lastError).toBeUndefined();
-  expect(jsState.viewerCreatedByConsumer).toBe(true);
-  expect(jsPageErrors).toEqual([]);
-  expect(jsConsoleErrors).toEqual([]);
+  const customState = await state(page);
+  expect(customState.lastError).toBeUndefined();
+  expect(customState.viewerCreatedByConsumer).toBe(true);
+  expect(customPageErrors).toEqual([]);
+  expect(customConsoleErrors).toEqual([]);
   expect(
-    rust.assetResponses.some(
-      (response) =>
-        response.url.includes("laz-perf") && response.status === 200,
-    ),
-  ).toBe(true);
+    rust.assetResponses.some((response) => response.url.includes("laz-perf")),
+  ).toBe(false);
+});
+
+test("rejects the removed copc-js selector without requesting the source", async ({
+  page,
+}) => {
+  const pageErrors = [];
+  const sourceRequests = [];
+  page.on("pageerror", (error) => pageErrors.push(error.message));
+  page.on("request", (request) => {
+    if (request.url().includes(".copc.laz")) sourceRequests.push(request.url());
+  });
+  await page.goto("/?backend=copc-js");
+  await expect
+    .poll(() => pageErrors)
+    .toEqual([expect.stringContaining("'copc-js' COPC backend was removed")]);
+  expect(sourceRequests).toEqual([]);
 });
 
 test("packed renderer-neutral Core prepares Autzen points in a browser", async ({

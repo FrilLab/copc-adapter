@@ -55,7 +55,7 @@ import type { CopcConservativeBoundsResult } from "./conservativeBounds";
 import {
   getCopcSourceIdentity,
   isBlobSource,
-} from "../getter/createCopcGetter";
+} from "../range/sourceIdentity";
 
 /** Source-open configuration plus an optional validated vertical grid. */
 export type CopcContextOptions = CopcBackendOpenOptions & Readonly<{
@@ -559,6 +559,8 @@ export class CopcContext implements CopcSource, CopcConservativeNodeSource {
     backend?: CopcBackendSelection,
     options: CopcContextOptions = {},
   ): Promise<CopcContext> {
+    // Selection errors are caller mistakes, not source failures.
+    const resolvedBackend = resolveCopcBackend(backend);
     const lifecycleController = new AbortController();
     const optionsSnapshot: CopcContextOptions = {
       ...options,
@@ -574,7 +576,7 @@ export class CopcContext implements CopcSource, CopcConservativeNodeSource {
     let delegate: CopcSource | undefined;
     try {
       throwIfAborted(lifetimeLink.signal);
-      delegate = await resolveCopcBackend(backend).open(source, {
+      delegate = await resolvedBackend.open(source, {
         ...backendOptions,
         signal: lifetimeLink.signal,
       });
@@ -705,8 +707,8 @@ export class CopcContext implements CopcSource, CopcConservativeNodeSource {
    * The result owns ordinary JavaScript typed arrays that remain readable
    * after this context closes. Callers may retain the arrays, but must not
    * mutate or transfer their buffers. HTTP ranges and Rust worker jobs honor
-   * cancellation where supported; synchronous copc-js decoding can only be
-   * rejected after it finishes. Source close and caller abort always prevent
+   * cancellation where supported; a custom backend that decodes synchronously
+   * can only be rejected after it finishes. Source close and caller abort always prevent
    * stale results from being returned.
    */
   async loadPreparedNodeData(

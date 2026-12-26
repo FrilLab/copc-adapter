@@ -17,14 +17,6 @@ if (generatedAssetModules.length !== 1) {
     `Expected one generated COPC WASM URL module, found ${generatedAssetModules.length}`,
   );
 }
-const generatedLazModules = distEntries.filter((entry) =>
-  /^laz-perf-[\w-]+\.js$/u.test(entry),
-);
-if (generatedLazModules.length !== 1) {
-  throw new Error(
-    `Expected one generated LAZ WASM URL module, found ${generatedLazModules.length}`,
-  );
-}
 
 const generatedAssetModule = generatedAssetModules[0];
 const generatedWasmAssets = assetEntries.filter((entry) =>
@@ -35,7 +27,6 @@ if (generatedWasmAssets.length !== 1) {
     `Expected one generated COPC WASM asset, found ${generatedWasmAssets.length}`,
   );
 }
-const generatedLazModule = generatedLazModules[0];
 const generatedWorkerModules = assetEntries.filter(
   (entry) => entry.startsWith("rustCopcDecodeWorker-") && entry.endsWith(".js"),
 );
@@ -78,12 +69,6 @@ if (
 ) {
   throw new Error(`Library output does not reference ${generatedAssetModule}`);
 }
-const lazImport = `./${generatedLazModule}`;
-if (
-  ![...javascriptSources.values()].some((source) => source.includes(lazImport))
-) {
-  throw new Error(`Library output does not reference ${generatedLazModule}`);
-}
 const workerUrlExpression = new RegExp(
   `new URL\\((["'])assets/${generatedWorkerModule.replaceAll(".", "\\.")}\\1,\\s*import\\.meta\\.url\\)\\.href`,
   "gu",
@@ -110,7 +95,6 @@ if (
 for (const [entry, source] of javascriptSources) {
   const finalizedSource = source
     .replaceAll(generatedImport, `./${assetModule}`)
-    .replaceAll(lazImport, "./lazPerfAsset.js")
     .replaceAll(factoryImport, "./rustCopcWorkerFactory.js");
   if (entry !== generatedFactoryModule && finalizedSource !== source) {
     await writeFile(path.resolve(distDirectory, entry), finalizedSource);
@@ -122,7 +106,6 @@ await Promise.all(
     rm(path.resolve(distDirectory, "assets", entry)),
   ),
 );
-await rm(path.resolve(distDirectory, generatedLazModule));
 await rm(workerPath);
 await rm(factoryPath);
 await writeFile(
@@ -130,14 +113,6 @@ await writeFile(
   "import wasmAssetUrl from './copc_adapter_wasm.wasm?url&no-inline';\nexport default wasmAssetUrl;\n",
 );
 await writeFile(
-  path.resolve(distDirectory, "lazPerfAsset.js"),
-  "import wasmAssetUrl from './laz-perf.wasm?url&no-inline';\nexport default wasmAssetUrl;\n",
-);
-await writeFile(
   path.resolve(distDirectory, "rustCopcWorkerFactory.js"),
   factorySource,
-);
-await copyFile(
-  path.resolve(appDirectory, "core/wasm/laz-perf.wasm"),
-  path.resolve(distDirectory, "laz-perf.wasm"),
 );

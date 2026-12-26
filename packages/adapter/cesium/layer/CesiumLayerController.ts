@@ -101,7 +101,7 @@ import type { RangeRequestDiagnostics } from "../../core/copc/range/requestDiagn
 import type { RangeValidationPolicy } from "../../core/copc/range/types";
 import type { CopcInputSource } from "../../core/copc/range/types";
 import { resolveCopcExtraDimensionSelection } from "../../core/copc/points/extraDimensions";
-import { getCopcSourceIdentity } from "../../core/copc/getter/createCopcGetter";
+import { getCopcSourceIdentity } from "../../core/copc/range/sourceIdentity";
 import type {
   CopcCesiumPointStyle,
   CopcCesiumPointStyleUpdate,

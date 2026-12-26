@@ -10,13 +10,13 @@ import { fileURLToPath } from "node:url";
 import {
   HttpRangeByteSource,
   BlobByteSource,
-  CopcJsBackend,
   InMemoryByteSource,
   RangeSourceError,
   RustCopcBackend,
 } from "../../../../index.ts";
 import { redactSourceForDiagnostics } from "../../../../core/copc/range/types.ts";
-import { createCopcGetter } from "../../../../core/copc/getter/createCopcGetter.ts";
+import { createCopcGetter } from "../../../support/copc-js-oracle/createCopcGetter.ts";
+import { CopcJsBackend } from "../../../support/copc-js-oracle/copcJsBackend.ts";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);

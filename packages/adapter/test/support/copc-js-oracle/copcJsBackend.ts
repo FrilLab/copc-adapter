@@ -2,19 +2,16 @@ import { Copc, Las } from "copc";
 import {
   toCopcHierarchyNode,
   toCopcHierarchyPage,
-} from "../adapters/hierarchyAdapter";
-import { toCopcMetadata } from "../adapters/metadataAdapter";
-import {
-  createCopcGetter,
-  getCopcSourceIdentity,
-  type CopcRangeGetter,
-} from "../getter/createCopcGetter";
-import type { CopcInputSource } from "../range/types";
-import { decodeCopcPointBuffer } from "../../wasm/copcDecoder";
+} from "./hierarchyAdapter";
+import { toCopcMetadata } from "./metadataAdapter";
+import { createCopcGetter, type CopcRangeGetter } from "./createCopcGetter";
+import { getCopcSourceIdentity } from "../../../core/copc/range/sourceIdentity";
+import type { CopcInputSource } from "../../../core/copc/range/types";
+import { decodeCopcPointBuffer } from "../../../core/wasm/copcDecoder";
 import type {
   CopcHierarchyPageLoadOptions,
   CopcHierarchySubtree,
-} from "../hierarchy/types";
+} from "../../../core/copc/hierarchy/types";
 import type {
   CopcHierarchyNode,
   CopcHierarchyPage,
@@ -22,26 +19,26 @@ import type {
   CopcMetadata,
   CopcPointBuffer,
   CopcPointView,
-} from "../types/copc";
+} from "../../../core/copc/types/copc";
 import {
   type CopcPointComponent,
   type CopcPointField,
   type CopcPointFieldSelection,
-} from "../points/fieldSelection";
+} from "../../../core/copc/points/fieldSelection";
+import type { CopcExtraDimensionSelection } from "../../../core/copc/points/extraDimensions";
 import {
   createExtraDimensionReaders,
   mapCopcExtraDimensionMetadata,
-  type CopcExtraDimensionSelection,
-} from "../points/extraDimensions";
+} from "./extraDimensionReaders";
 import type {
   CopcBackend,
   CopcBackendOpenOptions,
   CopcPointLoadOptions,
   CopcSource,
-} from "./types";
-import { performanceNow, type CopcPerformanceObserver } from "../performance";
-import { CopcBackendError } from "../errors";
-import type { CopcCrsWktProvenance } from "../../coordinates/crs/copcCrsMetadata";
+} from "../../../core/copc/backend/types";
+import { performanceNow, type CopcPerformanceObserver } from "../../../core/copc/performance";
+import { CopcBackendError } from "../../../core/copc/errors";
+import type { CopcCrsWktProvenance } from "../../../core/coordinates/crs/copcCrsMetadata";
 
 const SOURCE_DIMENSIONS: Readonly<Record<CopcPointComponent, string>> = {
   x: "X",
@@ -168,7 +165,7 @@ export function toCopcPointView(
   };
 }
 
-/** The production source adapter backed by copc.js. */
+/** Test-only reference source backed by copc.js. */
 class CopcJsSource implements CopcSource {
   readonly source: string;
   private readonly sourceGetter: CopcRangeGetter;
@@ -512,7 +509,7 @@ export function resolveCopcJsRequestExtraDimensions(
   return [...seen];
 }
 
-/** Opens COPC resources through copc.js. */
+/** Test-only reference oracle that opens COPC resources through copc.js. */
 export class CopcJsBackend implements CopcBackend {
   readonly configuredExtraDimensions?: CopcExtraDimensionSelection;
 
@@ -553,6 +550,3 @@ export class CopcJsBackend implements CopcBackend {
     }
   }
 }
-
-/** Shared default JavaScript backend used when callers do not select another backend. */
-export const copcJsBackend: CopcBackend = new CopcJsBackend();

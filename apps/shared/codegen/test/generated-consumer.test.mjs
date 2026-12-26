@@ -64,13 +64,18 @@ const consumerProfile = packedCandidateProfile
       }
     : undefined;
 
+// npm 0.8.0 and earlier expose Extra Dimensions only through copc-js.
+const consumerBackend = consumerProfile?.capabilities.includes("backend.copc-js")
+  ? "copc-js"
+  : "rust";
+
 function generate(renderer, values, additionalOptions = {}) {
   assert.ok(consumerProfile, "the test must run from a supported adapter consumer app");
   return generateWorkbenchIntegrationCode({
     renderer,
     values: {
       renderer,
-      backend: "copc-js",
+      backend: consumerBackend,
       source: "https://example.test/consumer-fixture.copc.laz",
       ...values,
     },
@@ -198,7 +203,7 @@ test("generated Cesium and Three snippets typecheck against the exact consumer p
     assert.deepEqual(missing, [], `${renderer} supported schema options need a fixture`);
   };
   const cesiumMatrixValues = {
-    "adapter.backend": "copc-js",
+    "adapter.backend": consumerBackend,
     ...cesiumOptionValues,
     ...(consumerProfile.manifest.origin === "workspace"
       ? {
@@ -212,7 +217,7 @@ test("generated Cesium and Three snippets typecheck against the exact consumer p
   };
   assertSupportedOptionsCovered("cesium", cesiumMatrixValues);
   assertSupportedOptionsCovered("three", {
-    "adapter.backend": "copc-js",
+    "adapter.backend": consumerBackend,
     ...threeOptionValues,
     ...(consumerProfile.manifest.origin === "workspace"
       ? { "rendering.colorMode": "dimension", "style.dimension": dimensionStyle }
@@ -245,11 +250,11 @@ test("generated Cesium and Three snippets typecheck against the exact consumer p
     },
   });
   const cesiumMatrix = generate("cesium", {
-    backend: "copc-js",
+    backend: consumerBackend,
     schemaOptionValues: cesiumMatrixValues,
   });
   const threeMatrix = generate("three", {
-    backend: "copc-js",
+    backend: consumerBackend,
     schemaOptionValues: {
       ...threeOptionValues,
       ...(consumerProfile.manifest.origin === "workspace"

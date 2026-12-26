@@ -5,7 +5,6 @@ import { fileURLToPath } from "node:url";
 
 import {
   CopcCesiumLayer,
-  CopcJsBackend,
   CopcHierarchyLoadError,
   CopcMetadataError,
   CopcSourceError,
@@ -18,12 +17,12 @@ import { Getter } from "copc";
 import {
   toCopcHierarchyNode,
   toCopcHierarchyPage,
-} from "../../../core/copc/adapters/hierarchyAdapter.ts";
-import { toCopcPointView } from "../../../core/copc/backend/copcJsBackend.ts";
-import { toCopcMetadata } from "../../../core/copc/adapters/metadataAdapter.ts";
+} from "../../support/copc-js-oracle/hierarchyAdapter.ts";
+import { toCopcPointView } from "../../support/copc-js-oracle/copcJsBackend.ts";
+import { toCopcMetadata } from "../../support/copc-js-oracle/metadataAdapter.ts";
 import { resolveCopcCrsMetadata } from "../../../core/coordinates/crs/copcCrsMetadata.ts";
 import { createCopcContext } from "../../../core/copc/context/createCopcContext.ts";
-import { createCopcGetter } from "../../../core/copc/getter/createCopcGetter.ts";
+import { createCopcGetter } from "../../support/copc-js-oracle/createCopcGetter.ts";
 import { toCartesian3Array } from "../../../cesium/render/renderPoints.ts";
 import { loadRootHierarchy } from "../../../core/copc/hierarchy/loadRootHierarchy.ts";
 import { loadCopcMetadata } from "../../../core/copc/metadata/loadMetadata.ts";
@@ -1087,7 +1086,6 @@ test("createNodePointCache clears stored entries", async () => {
 test("public API exports CopcCesiumLayer", () => {
   assert.equal(typeof CopcCesiumLayer, "function");
   assert.equal(typeof loadNgaEgm2008Grid, "function");
-  assert.equal(typeof CopcJsBackend, "function");
   assert.equal(DEFAULT_MAX_RANGE_BYTES, 64 * 1024 * 1024);
   assert.equal(DEFAULT_MAX_CONCURRENT_RANGE_REQUESTS, 4);
 });

@@ -5,7 +5,6 @@ import { createTerrainAlignmentFixture } from "./terrainAlignmentFixture.js";
 import {
   CopcCesiumLayer,
   BatchedGeometryPointRenderer,
-  CopcJsBackend,
   RustCopcBackend,
   RustCrsTransformer,
 } from "@packed-adapter";
@@ -18,7 +17,25 @@ const terrainFixture = terrainAlignmentFixtureEnabled
   : undefined;
 const datasetUrl =
   terrainFixture?.sourceUrl ?? "/samples/autzen.copc.laz";
-const backend = params.get("backend") ?? undefined;
+const requestedBackend = params.get("backend") ?? undefined;
+// A consumer-owned backend without fused preparation uses the adapter's
+// TypeScript CRS/ECEF path, independently of the built-in Rust selection.
+const customBackend = {
+  async open(source, options) {
+    const delegate = await new RustCopcBackend().open(source, options);
+    return {
+      source: delegate.source,
+      getMetadata: () => delegate.getMetadata(),
+      getRootHierarchyPage: () => delegate.getRootHierarchyPage(),
+      loadHierarchyPage: (page, pageOptions) =>
+        delegate.loadHierarchyPage(page, pageOptions),
+      loadPointDataView: (node, fields, pointOptions) =>
+        delegate.loadPointDataView(node, fields, pointOptions),
+      destroy: () => delegate.destroy?.(),
+    };
+  },
+};
+const backend = requestedBackend === "custom" ? customBackend : requestedBackend;
 const colorMode = params.get("mode") ?? "rgb";
 const attributeLoading =
   params.get("attributeLoading") === "required" ? "required" : "all";
@@ -418,7 +435,7 @@ window.__PACKED_CONSUMER__ = {
     return layer.getSnapshot();
   },
   async compareUrlAndFile(file) {
-    const backend = new CopcJsBackend();
+    const backend = new RustCopcBackend();
     const [urlSource, fileSource] = await Promise.all([
       backend.open(datasetUrl),
       backend.open(file),

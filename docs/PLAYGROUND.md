@@ -68,7 +68,7 @@ loading policies. Required mode retains the pending style/filter fields and
 any selected pick fields. Playground selects **Rust / WASM** initially and
 includes an explicit Rust backend in generated code for its pinned npm 0.8.0
 package. To configure Extra Bytes on that release, first select **JavaScript**
-in Backend. Dev Viewer can use Extra Bytes with either workspace backend. If a
+in Backend. Dev Viewer uses Extra Bytes with the workspace Rust backend. If a
 later style needs a field that was not retained, the style remains unchanged
 and the Playground explains which setting to change before reloading. Advanced
 Cache exposes the A/E coordinate layout for both renderers. E is compact and

@@ -7,7 +7,6 @@ import path from "node:path";
 
 import {
   CopcBackendError,
-  CopcJsBackend,
   InMemoryByteSource,
   RustCopcBackend,
 } from "../../../../index.ts";
@@ -35,6 +34,7 @@ import {
   pointSampleIndices,
   runBackendContract,
 } from "../../../support/backend-contract.mjs";
+import { CopcJsBackend } from "../../../support/copc-js-oracle/copcJsBackend.ts";
 import {
   createDeterministicCopcFixture,
   mutateU32,
@@ -634,7 +634,7 @@ test(
       { nodeKey: rootNode.key, pointIndex: 0 },
       rootNode,
       transformPointBuffer(copcJs.getMetadata(), copcJsBuffer),
-      "copc-js",
+      "custom",
     );
     assert.deepEqual(
       { ...rustInspection, backend: undefined },
@@ -644,22 +644,25 @@ test(
 );
 
 test(
-  "public Core prepares Autzen node data with both built-in backends",
+  "public Core prepares Autzen node data with Rust and an injected copc-js oracle",
   {
     skip: skipIntegration || !existsSync(samplePath),
   },
   async () => {
     const bytes = await readFile(samplePath);
-    for (const backend of ["copc-js", "rust"]) {
+    for (const [label, backend] of [
+      ["copc-js-oracle", new CopcJsBackend()],
+      ["rust", "rust"],
+    ]) {
       const source = await createCopcContext(
-        new InMemoryByteSource(bytes, `memory://autzen-${backend}`),
+        new InMemoryByteSource(bytes, `memory://autzen-${label}`),
         backend,
       );
       try {
         const hierarchy = new HierarchyLoader(source, source.getMetadata().cube);
         const root = await hierarchy.loadRoot();
         const node = root.nodes.find((entry) => entry.pointCount > 0);
-        assert.ok(node, `${backend} root hierarchy contains a point node`);
+        assert.ok(node, `${label} root hierarchy contains a point node`);
 
         const result = await source.loadPreparedNodeData(
           node,
@@ -701,7 +704,7 @@ test(
   async () => {
     const core = createExperimentalCompactEStreamingCore({
       url: samplePath,
-      backend: "copc-js",
+      backend: new CopcJsBackend(),
       maxRenderedPoints: 100_000,
       maxPointCacheBytes: 8 * 1024 * 1024,
       streaming: {

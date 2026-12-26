@@ -6,6 +6,34 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+Planned for 0.9.0. This release contains breaking changes.
+
+### Changed
+
+- Rust/WASM is the default COPC backend for Core, Cesium, Three.js, and
+  source/context helpers when `backend` is omitted (#469).
+
+### Removed
+
+- **Breaking:** removed the JavaScript backend: `CopcJsBackend`,
+  `copcJsBackend`, `CopcJsBackendOptions`, and the `'copc-js'` selector (#470).
+  Omit `backend` or pass `'rust'`; use `RustCopcBackend` for
+  `extraDimensions`. Passing `'copc-js'` or an unknown selector throws a
+  `TypeError` before source access. Injected `CopcBackend` objects are
+  unchanged. See the
+  [migration table](docs/api/core.md#migrating-from-copc-js).
+- Removed the `copc` runtime dependency and the packaged `laz-perf.wasm` and
+  `lazPerfAsset.js` files. `proj4` remains a runtime dependency.
+
+### Compatibility and scope
+
+- npm 0.8.0 is the last release with the JavaScript backend. No published
+  release combined the Rust default with an explicit `copc-js` fallback.
+- The Rust backend supports LAS 1.4 point formats 6, 7, and 8.
+- `@frillab/copc-tiles` 0.1.1 selects `'copc-js'` when its `backend` option is
+  omitted, and its peer range ends at 0.8.x. With this change its Core connector
+  must be given `backend: 'rust'` until a compatible Tiles release is available.
+
 ## [0.8.0] - 2026-11-04
 
 ### Added

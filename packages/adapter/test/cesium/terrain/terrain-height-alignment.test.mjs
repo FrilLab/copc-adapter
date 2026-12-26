@@ -31,7 +31,7 @@ function createInput(overrides = {}) {
     height: 100,
     source: { x: 1000, y: 2000, z: 328.083333 },
     classification: 2,
-    backend: "copc-js",
+    backend: "custom",
   };
   return {
     viewer,

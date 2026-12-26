@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 
 import {
-  CopcJsBackend,
   InMemoryByteSource,
   RustCopcBackend,
 } from "../../index.ts";
+import { CopcJsBackend } from "./copc-js-oracle/copcJsBackend.ts";
 
 /** XYZ values cross a different decoder boundary, so compare them explicitly. */
 export const POINT_COORDINATE_EPSILON = 1e-6;

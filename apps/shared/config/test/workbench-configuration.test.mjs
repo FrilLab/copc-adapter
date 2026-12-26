@@ -54,7 +54,7 @@ function validValues(overrides = {}) {
   return {
     "renderer.engine": "cesium",
     "source.url": "https://example.test/data.copc.laz",
-    "adapter.backend": "copc-js",
+    "adapter.backend": "rust",
     "rendering.colorMode": "elevation",
     "streaming.maxNodes": 16,
     "streaming.maxScreenSpaceError": 8,
@@ -172,7 +172,7 @@ test("plan maps nested constructor paths and keeps library-derived defaults omit
   );
   assert.deepEqual(plan.constructorOptions, {
     url: "https://example.test/data.copc.laz",
-    backend: "copc-js",
+    backend: "rust",
     streaming: { maxNodes: 16, maxScreenSpaceError: 5 },
   });
   assert.equal(
@@ -536,6 +536,7 @@ test("renderer transitions account for package-specific renderer exclusions", ()
 test("specialized constructor options are kept out of generic API mapping", () => {
   const plan = buildSchemaApplicationPlan(
     validValues({
+      "adapter.backend": "copc-js",
       "attributes.extraDimensions": ["gps-time"],
       "rendering.cesiumPointRenderer": "batched-geometry",
     }),
@@ -560,7 +561,7 @@ test("specialized constructor options are kept out of generic API mapping", () =
 
 test("specialized Extra Dimensions instantiate the host-selected copc-js backend", () => {
   const plan = buildSchemaApplicationPlan(
-    validValues({ "attributes.extraDimensions": ["gps-time", "leg_id"] }),
+    validValues({ "adapter.backend": "copc-js", "attributes.extraDimensions": ["gps-time", "leg_id"] }),
     cesiumContext,
   );
   const factoryCalls = [];
@@ -576,7 +577,10 @@ test("specialized Extra Dimensions instantiate the host-selected copc-js backend
     extraDimensions: ["gps-time", "leg_id"],
   });
 
-  const plainPlan = buildSchemaApplicationPlan(validValues(), cesiumContext);
+  const plainPlan = buildSchemaApplicationPlan(
+    validValues({ "adapter.backend": "copc-js" }),
+    cesiumContext,
+  );
   assert.equal(resolveSchemaBackendSelection(plainPlan, () => {
     throw new Error("The backend factory must not run without specialized options.");
   }), "copc-js");

@@ -13,6 +13,7 @@ import {
   loadGtxGeoidGrid,
   transformPointBufferToPreparedPointData,
 } from "../../../core.ts";
+import { CopcJsBackend } from "../../support/copc-js-oracle/copcJsBackend.ts";
 
 const WGS84_COMPOUND_WKT =
   'COMPD_CS["WGS 84 + ellipsoidal height",GEOGCS["WGS 84",DATUM["WGS_1984",SPHEROID["WGS 84",6378137,298.257223563,AUTHORITY["EPSG","7030"]],AUTHORITY["EPSG","6326"]],PRIMEM["Greenwich",0,AUTHORITY["EPSG","8901"]],UNIT["degree",0.0174532925199433,AUTHORITY["EPSG","9122"]],AXIS["Longitude",EAST],AXIS["Latitude",NORTH],AUTHORITY["EPSG","4326"]],VERT_CS["WGS 84 ellipsoidal height",VERT_DATUM["WGS 84 ellipsoid",2002],UNIT["metre",1,AUTHORITY["EPSG","9001"]],AXIS["Ellipsoidal height",UP]]]';
@@ -491,9 +492,12 @@ test(
   { skip: !existsSync(autzenPath) },
   async () => {
     const bytes = await readFile(autzenPath);
-    for (const backend of ["copc-js", "rust"]) {
+    for (const [label, backend] of [
+      ["copc-js-oracle", new CopcJsBackend()],
+      ["rust", "rust"],
+    ]) {
       const source = await createCopcContext(
-        new InMemoryByteSource(bytes, `memory://autzen-bounds-${backend}`),
+        new InMemoryByteSource(bytes, `memory://autzen-bounds-${label}`),
         backend,
       );
       try {
@@ -503,11 +507,11 @@ test(
           { bounds: { ...metadata.cube, coordinateSystem: "copc-source" }, maxLevel: 12 },
           { maxPages: 16 },
         );
-        assert.ok(hierarchy.nodes.some((node) => node.level >= 2), `${backend} traversed multiple hierarchy levels`);
+        assert.ok(hierarchy.nodes.some((node) => node.level >= 2), `${label} traversed multiple hierarchy levels`);
         const node = hierarchy.nodes
           .filter((candidate) => candidate.level >= 1 && candidate.pointCount > 0)
           .sort((left, right) => right.level - left.level)[0];
-        assert.ok(node, `${backend} has a non-root point node`);
+        assert.ok(node, `${label} has a non-root point node`);
         assert.equal(source.transformPlan.source.horizontalCrs?.code, "2992");
         assert.equal(source.transformPlan.source.verticalCrs?.code, "6360");
 
@@ -525,13 +529,13 @@ test(
           node,
           new Set(["position"]),
         );
-        assert.ok(prepared.ecefBounds, `${backend} still returns bounds for decoded point content`);
+        assert.ok(prepared.ecefBounds, `${label} still returns bounds for decoded point content`);
         assert.equal(prepared.ecefBoundsKind, "decoded-point-content");
         assert.equal(prepared.sourceIdentity, source.source);
         assert.equal(prepared.transformGeneration, conservative.transformGeneration);
         assert.equal(prepared.transformPlan.identity.key, conservative.transformPlanIdentity);
         assert.ok(Number.isFinite(boundsDurationMs));
-        console.log(`${backend} Autzen node ${node.key}: ${conservative.reasonCode}; metadata bound ${boundsDurationMs.toFixed(3)} ms`);
+        console.log(`${label} Autzen node ${node.key}: ${conservative.reasonCode}; metadata bound ${boundsDurationMs.toFixed(3)} ms`);
       } finally {
         source.close();
       }

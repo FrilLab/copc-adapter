@@ -57,7 +57,7 @@ test("picked inspection preserves the owning layer identity", () => {
     { nodeKey: "4-12-7-3", pointIndex: 0, ownerId: "layer-7" },
     { level: 4 },
     createPoints(),
-    "copc-js",
+    "custom",
   );
   assert.equal(inspection.ownerId, "layer-7");
   assert.deepEqual(inspection.source, { x: 100, y: 200, z: 300 });
@@ -131,7 +131,7 @@ test("unrequested fields remain unavailable and unknown classifications stay num
     { nodeKey: "1-0-0-0", pointIndex: 0 },
     { level: 1 },
     points,
-    "copc-js",
+    "custom",
   );
 
   assert.equal(inspection.intensity, undefined);

@@ -130,9 +130,9 @@ source에 실제 attribute가 없는 경우에는 기존 cyan fallback을 유지
 오류 메시지가 source availability를 확인하지 않았음을 구분해 안내합니다.
 
 `required`는 준비된 point buffer와 cache의 attribute 메모리를 줄입니다. Rust/WASM
-backend는 선택되지 않은 LAS attribute의 decompression도 건너뜁니다. copc-js backend는
-완전한 point view를 먼저 decode하므로 준비 및 보관 메모리는 줄지만 LAZ attribute
-decompression은 줄지 않습니다. Picking은 계속 가능하지만 보관하지 않은 attribute는
+backend는 선택되지 않은 LAS attribute의 decompression도 건너뜁니다. point view를
+반환하는 사용자 정의 backend에서는 준비 및 보관 메모리는 줄지만 LAZ attribute
+decompression은 줄지 않을 수 있습니다. Picking은 계속 가능하지만 보관하지 않은 attribute는
 point inspection 결과에 포함되지 않습니다.
 
 다만 현재 보이는 node의 decoded buffer가 cache에서 이미 제거된 상태라면, `setStyle()`이 몰래 다시 다운로드하는 대신 오류를 발생시키는 것이 현재 계약입니다.

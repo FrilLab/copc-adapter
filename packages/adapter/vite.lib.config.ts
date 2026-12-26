@@ -1,8 +1,4 @@
 import { defineConfig } from "vite";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-
-const appDirectory = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
   // Keep asset URLs relative to the package entry when it is imported by a
@@ -28,16 +24,5 @@ export default defineConfig({
     rollupOptions: {
       external: ["cesium", "three", /^node:/u],
     },
-  },
-  resolve: {
-    alias: [
-      // copc's browser LAZ decoder discovers its WASM beside the generated
-      // script. This wrapper supplies the package-local asset URL so a
-      // consumer does not need to copy laz-perf.wasm into its web root.
-      {
-        find: /^laz-perf$/,
-        replacement: path.resolve(appDirectory, "core/wasm/lazPerf.ts"),
-      },
-    ],
   },
 });

@@ -12,7 +12,7 @@ type SelectedPoint = {
   latitude: number;
   height: number;
   classification?: number;
-  backend: "copc-js" | "rust" | "custom";
+  backend: "rust" | "custom";
   source?: { x: number; y: number; z: number };
   world?: {
     coordinateSystem: "wgs84-ecef-meters";

@@ -217,7 +217,7 @@ for its contract and limits.
 - Coverage-safe asynchronous coarse/fine renderer transitions
 - CesiumJS rendering through a caller-owned `Viewer`
 - Three.js rendering through a caller-owned scene and render loop
-- Default Rust/WASM backend and explicit `copc-js` compatibility backend
+- Rust/WASM COPC backend and injectable custom `CopcBackend` objects
 - Fixed, RGB, elevation, intensity, classification, and numeric dimension styling
 - Typed TypeScript API and explicit layer lifecycle
 - Public point picking with a compact node/index identity and demo inspector
@@ -423,18 +423,12 @@ diagnostic request.
 ## Rust / WASM Backend
 
 Core, Cesium, Three.js, and source/context helpers select Rust/WASM when
-`backend` is omitted. The transition retains explicit `backend: 'rust'`,
-`backend: 'copc-js'`, and injected `CopcBackend` objects.
+`backend` is omitted. Explicit `backend: 'rust'` and injected `CopcBackend`
+objects are also supported.
 
-Use the JavaScript backend explicitly to reproduce behavior from earlier
-releases or to diagnose a Rust compatibility issue.
-
-```ts
-const layer = new CopcCesiumLayer({
-  url: 'https://example.com/data.copc.laz',
-  backend: 'copc-js',
-});
-```
+The JavaScript backend has been removed after npm 0.8.0. Passing
+`backend: 'copc-js'` throws a `TypeError` before the source is opened; remove
+the option or use `'rust'`.
 
 Browser builds must serve the packaged WASM and keep the generated Worker
 bootstrap usable under the site's CSP. See
@@ -467,10 +461,9 @@ the corrected display position.
 ## Architecture
 
 COPC Adapter has a shared browser streaming core and thin renderer adapters.
-The current implementation uses Rust/WASM by default and retains an explicit
-`copc-js` backend. TypeScript owns browser Range I/O, view/LoD policy, and the copc-js
-reference preparation path; Rust streaming uses its fused decode/CRS/ECEF
-preparation result. CesiumJS and Three.js consume the shared prepared data
+Rust/WASM is the only built-in COPC backend and uses its fused decode/CRS/ECEF
+preparation result. TypeScript owns browser Range I/O, view/LoD policy, and the
+point preparation path for injected backends. CesiumJS and Three.js consume the shared prepared data
 while the application retains ownership of its viewer or scene.
 
 See the [architecture guide](docs/ARCHITECTURE.md) for current ownership,
@@ -556,7 +549,8 @@ package name into a disposable external Vite + Cesium consumer, builds and
 previews that consumer, and runs Chromium against the production bundle. The
 consumer verifies HTTP 206/Range traffic, package-local decoder assets,
 incremental hierarchy diagnostics, Rust backend selection without fallback,
-coordinate/attribute rendering, and continued `copc-js` operation. Its
+coordinate/attribute rendering, injected backends, and the absence of the
+removed `copc` runtime. Its
 checked-in template is in `tests/environments/cesium-vite/`; the sample is
 staged only into the disposable consumer and is never packaged.
 

@@ -532,21 +532,27 @@ hierarchy page request와 cache 상태를 확인할 때 사용합니다.
 ## Backend
 
 Core, Cesium, Three.js와 source/context API는 `backend`를 생략하면 Rust/WASM을 선택합니다.
-전환 기간에 기존 JavaScript 동작을 유지하려면 `backend: 'copc-js'`를 명시하세요.
 `backend: 'rust'`와 사용자 정의 `CopcBackend` 객체도 계속 사용할 수 있습니다.
 
-```ts
-const layer = new CopcCesiumLayer({
-  url,
-  backend: 'copc-js',
-});
-```
+JavaScript backend는 npm 0.8.0 이후 제거되었습니다. `backend: 'copc-js'`를 전달하면
+source를 열기 전에 `TypeError`가 발생하며 Rust로 자동 전환하지 않습니다.
+
+| 이전 | 이후 |
+| --- | --- |
+| `backend: 'copc-js'` | `backend` 생략 또는 `'rust'` |
+| `createCopcContext(source, 'copc-js')` | `createCopcContext(source)` |
+| `copcJsBackend` | `rustCopcBackend` |
+| `new CopcJsBackend({ extraDimensions })` | `new RustCopcBackend({ extraDimensions })` |
+| `CopcJsBackendOptions` | `RustCopcBackendOptions` |
+
+패키지는 더 이상 `copc`를 설치하거나 `laz-perf.wasm`을 포함하지 않습니다. 이 파일을 복사하는
+배포 규칙이 있다면 제거하세요. `proj4`는 공개 좌표 helper와 사용자 정의 backend를 위해 유지됩니다.
 
 브라우저 배포에서는 패키지의 WASM 파일을 `application/wasm`으로 제공하고,
 CSP에서 Worker의 `data:` 부트스트랩과 WebAssembly 컴파일을 허용해야 합니다.
 Worker를 사용할 수 있으면 node decode와 point preparation을 메인 스레드 밖에서 수행합니다.
 Worker가 없는 환경에서는 메인 스레드에서 Rust/WASM으로 실행하며, 초기 컴파일과 decode 비용이 발생할 수 있습니다.
-WASM, Worker 또는 Rust backend 오류는 구조화된 오류로 전달되며 JavaScript로 자동 전환하지 않습니다.
+WASM, Worker 또는 Rust backend 오류는 구조화된 오류로 전달되며 다른 backend로 자동 전환하지 않습니다.
 
 Playground의 npm 0.8.0 패키지는 JavaScript가 기본값이므로 앱에서 Rust를 명시적으로 선택합니다.
 npm 0.8.0 Playground에서 Extra Bytes가 필요하면 **JavaScript**를 선택하세요.

@@ -490,7 +490,29 @@ test("capability projection filters renderer, release support, runtime capabilit
       getOptionDefinition("adapter.backend"),
       { ...cesiumContext, runtimeCapabilities: [] },
     ).map(({ value }) => value),
-    ["copc-js"],
+    [],
+  );
+  for (const [manifest, expected] of [
+    [NPM_0_6_MANIFEST, ["copc-js", "rust"]],
+    [NPM_0_8_0_MANIFEST, ["copc-js", "rust"]],
+    [WORKSPACE_CURRENT_MANIFEST, ["rust"]],
+  ]) {
+    assert.deepEqual(
+      getAvailableChoices(getOptionDefinition("adapter.backend"), {
+        manifest,
+        renderer: "cesium",
+      }).map(({ value }) => value),
+      expected,
+      `${manifest.origin}@${manifest.version}`,
+    );
+  }
+  const removedBackend = deserializeSchemaValues(
+    new URLSearchParams("backend=copc-js"),
+    { manifest: WORKSPACE_CURRENT_MANIFEST, renderer: "cesium" },
+  );
+  assert.ok(
+    removedBackend.warnings.some((warning) => /Backend/u.test(warning)),
+    "an old share link must report the removed backend",
   );
 
   const fixed = getAvailableOptions({

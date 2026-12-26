@@ -114,7 +114,7 @@ layer.setStyle({
 ```
 
 The field name and range above are illustrative; use values from the loaded
-source's metadata. The JavaScript backend applies LAS scale and offset before
+source's metadata. The backend applies LAS scale and offset before
 styling. A declared NoData value is surfaced in the editor and can be passed as
 `missingValue` for styling and filtering.
 
@@ -200,7 +200,7 @@ The root install links the local `@frillab/copc-adapter` workspace. The Dev View
 uses its own lockfile and installs the local Adapter link with
 `--workspaces=false`.
 
-`npm run dev` prepares the Rust/WASM decoder and laz-perf assets before starting
+`npm run dev` prepares the Rust/WASM decoder before starting
 Vite. Download the local Autzen fixture once with the command above when it is
 not already present. Public remote sources and custom URLs continue to load
 directly from their original hosts.

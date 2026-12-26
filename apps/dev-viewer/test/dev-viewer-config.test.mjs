@@ -29,7 +29,7 @@ function createConfig(overrides = {}) {
   return {
     renderer: "cesium",
     cesiumRenderer: "point-primitive",
-    backend: "copc-js",
+    backend: "rust",
     refinementAlgorithm: "foveated",
     motionLookahead: true,
     rangeValidation: "head-fallback",
@@ -57,6 +57,10 @@ test("recognizes only the public refinement and range validation values", () => 
   assert.equal(isRangeValidationPolicy("strict"), true);
   assert.equal(isRangeValidationPolicy("best-effort"), false);
   assert.equal(validateDevViewerConfig(createConfig()), undefined);
+  assert.match(
+    validateDevViewerConfig(createConfig({ backend: "copc-js" })),
+    /Rust \/ WASM/,
+  );
   assert.match(
     validateDevViewerConfig(createConfig({ refinementAlgorithm: "unknown" })),
     /Foveated or Screen Projection/,
