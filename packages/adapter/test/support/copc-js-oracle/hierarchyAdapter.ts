@@ -1,5 +1,5 @@
 import type { Hierarchy } from "copc";
-import type { CopcHierarchyNode, CopcHierarchyPage } from "../hierarchy/types";
+import type { CopcHierarchyNode, CopcHierarchyPage } from "../../../core/copc/hierarchy/types";
 
 function parseHierarchyKey(keyText: string): {
   level: number;

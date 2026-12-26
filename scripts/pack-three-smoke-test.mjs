@@ -14,7 +14,10 @@ import { spawn } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { assertPackedCandidateInstall } from "./lib/packed-candidate-provenance.mjs";
+import {
+  assertNoJavaScriptBackendRuntime,
+  assertPackedCandidateInstall,
+} from "./lib/packed-candidate-provenance.mjs";
 
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
 const repositoryDirectory = path.resolve(scriptDirectory, "..");
@@ -140,9 +143,7 @@ try {
     "package/dist/three.js",
     "package/dist/three.d.ts",
     "package/dist/copc_adapter_wasm.wasm",
-    "package/dist/laz-perf.wasm",
     "package/dist/copcAdapterWasmAsset.js",
-    "package/dist/lazPerfAsset.js",
     "package/dist/rustCopcWorkerFactory.js",
   ]) {
     assertIncluded(entries, requiredEntry);
@@ -189,6 +190,11 @@ try {
       "utf8",
     ),
   );
+  assertNoJavaScriptBackendRuntime({
+    candidateManifest,
+    installedLock,
+    packedEntries: entries,
+  });
   console.log(
     `${assertPackedCandidateInstall({
       candidatePath: packagePath,
@@ -277,13 +283,9 @@ if (!resolved.endsWith("/dist/three.js")) {
       "Three consumer production build did not emit the Rust WASM asset",
     );
   }
-  if (
-    !consumerAssetEntries.some(
-      (entry) => entry.startsWith("laz-perf-") && entry.endsWith(".wasm"),
-    )
-  ) {
+  if (consumerAssetEntries.some((entry) => /laz-?perf/iu.test(entry))) {
     throw new Error(
-      "Three consumer production build did not emit the LAZ runtime asset",
+      "Three consumer production build emitted the removed laz-perf runtime",
     );
   }
 

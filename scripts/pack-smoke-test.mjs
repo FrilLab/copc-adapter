@@ -5,7 +5,10 @@ import os from "node:os";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
-import { assertPackedCandidateInstall } from "./lib/packed-candidate-provenance.mjs";
+import {
+  assertNoJavaScriptBackendRuntime,
+  assertPackedCandidateInstall,
+} from "./lib/packed-candidate-provenance.mjs";
 
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
 const repositoryDirectory = path.resolve(scriptDirectory, "..");
@@ -131,9 +134,7 @@ try {
     "package/dist/cesium.js",
     "package/dist/cesium.d.ts",
     "package/dist/copc_adapter_wasm.wasm",
-    "package/dist/laz-perf.wasm",
     "package/dist/copcAdapterWasmAsset.js",
-    "package/dist/lazPerfAsset.js",
   ]) {
     assertIncluded(entries, requiredEntry);
   }
@@ -193,7 +194,6 @@ try {
   const wasmEntries = [...entries].filter((entry) => entry.endsWith(".wasm"));
   const expectedWasmEntries = new Set([
     "package/dist/copc_adapter_wasm.wasm",
-    "package/dist/laz-perf.wasm",
   ]);
   if (
     wasmEntries.length !== expectedWasmEntries.size ||
@@ -319,6 +319,11 @@ try {
       "utf8",
     ),
   );
+  assertNoJavaScriptBackendRuntime({
+    candidateManifest,
+    installedLock,
+    packedEntries: entries,
+  });
   console.log(
     `${assertPackedCandidateInstall({
       candidatePath: packagePath,
@@ -506,13 +511,9 @@ try {
         "Consumer production build did not emit the Rust WASM asset",
       );
     }
-    if (
-      !consumerAssetEntries.some(
-        (entry) => entry.startsWith("laz-perf-") && entry.endsWith(".wasm"),
-      )
-    ) {
+    if (consumerAssetEntries.some((entry) => /laz-?perf/iu.test(entry))) {
       throw new Error(
-        "Consumer production build did not emit the LAZ runtime asset",
+        "Consumer production build emitted the removed laz-perf runtime",
       );
     }
 
@@ -553,13 +554,9 @@ try {
         "Explicit Cesium consumer build did not emit the Rust WASM asset",
       );
     }
-    if (
-      !explicitConsumerAssetEntries.some(
-        (entry) => entry.startsWith("laz-perf-") && entry.endsWith(".wasm"),
-      )
-    ) {
+    if (explicitConsumerAssetEntries.some((entry) => /laz-?perf/iu.test(entry))) {
       throw new Error(
-        "Explicit Cesium consumer build did not emit the LAZ runtime asset",
+        "Explicit Cesium consumer build emitted the removed laz-perf runtime",
       );
     }
     await ensureChromium();

@@ -14,6 +14,12 @@ assert.equal(lock.packages["packages/adapter"]?.name, adapter.name, "Adapter loc
 assert.equal(lock.packages["packages/adapter"]?.version, adapter.version, "Adapter lockfile package version");
 assert.deepEqual(viewerLock.packages[""].devDependencies, viewer.devDependencies, "Dev Viewer lockfile must match its manifest");
 assert.equal(viewer.devDependencies["@frillab/copc-adapter"], "file:../../packages/adapter");
+for (const name of ["copc", "laz-perf"]) {
+  for (const list of ["dependencies", "peerDependencies", "optionalDependencies"]) {
+    assert.equal(name in (adapter[list] ?? {}), false, "Adapter must not require " + name + " at runtime");
+  }
+  assert.equal(lock.packages["node_modules/" + name]?.dev ?? true, true, name + " must stay a test-only dependency");
+}
 assert.equal(root.private, true, "The repository root must remain private");
 for (const [label, manifest] of [["root", root], ["viewer", viewer]]) {
   for (const list of ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"]) {

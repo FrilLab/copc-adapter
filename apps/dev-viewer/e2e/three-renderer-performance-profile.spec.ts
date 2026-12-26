@@ -19,7 +19,7 @@ const CAMERA_PATH = [
   { label: "reverse-west", position: [-1_100, -900, 342] },
   { label: "near-return", position: [0, -350, 133] },
 ] as const;
-const BACKEND_ORDER = ["rust", "copc-js", "copc-js", "rust"] as const;
+const BACKEND_ORDER = ["rust", "custom", "custom", "rust"] as const;
 
 type ProfileMetrics = {
   frames: number[];
@@ -498,7 +498,7 @@ test("records a matched browser profile for the Three.js COPC renderer", async (
     cameraPath: CAMERA_PATH,
     methodology: {
       repetitionsPerBackend: 2,
-      order: "Rust / copc-js / copc-js / Rust",
+      order: "Rust fused / custom TypeScript preparation / custom TypeScript preparation / Rust fused",
       timing: "performance.now(), with three 250 ms idle samples before settled-view time is recorded",
       frameTiming: "requestAnimationFrame callback intervals during each camera update",
       uploadTiming: "CPU duration and bytes of WebGL bufferData/bufferSubData calls; GPU transfer completion is not measured by this profile",

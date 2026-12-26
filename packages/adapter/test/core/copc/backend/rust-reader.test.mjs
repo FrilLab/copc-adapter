@@ -6,7 +6,6 @@ import os from "node:os";
 import path from "node:path";
 
 import {
-  CopcJsBackend,
   CopcBackendError,
   InMemoryByteSource,
   RustCopcParseError,
@@ -19,6 +18,7 @@ import {
   assertRootHierarchyParity,
   openBackendPair,
 } from "../../../support/backend-contract.mjs";
+import { CopcJsBackend } from "../../../support/copc-js-oracle/copcJsBackend.ts";
 import { createDeterministicCopcFixture } from "../../../support/copc-fixture.mjs";
 import { HierarchyLoader } from "../../../../core/copc/hierarchy/HierarchyLoader.ts";
 

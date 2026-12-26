@@ -7,7 +7,7 @@ import {
 window.__COPC_CORE_NODE_SOURCE__ = async () => {
   const source = await createCopcContext(
     "/samples/autzen.copc.laz",
-    "copc-js",
+    "rust",
     { rangeValidation: "strict" },
   );
   try {

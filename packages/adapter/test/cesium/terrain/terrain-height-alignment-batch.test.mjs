@@ -33,7 +33,7 @@ function createCandidates(count, overrides = {}) {
       height: 100,
       source: { x: 1000 + index, y: 2000 + index, z: 300 + index },
       classification: 2,
-      backend: "copc-js",
+      backend: "custom",
     },
     ...overrides[index],
   }));

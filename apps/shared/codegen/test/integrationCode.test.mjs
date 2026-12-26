@@ -56,7 +56,7 @@ function generateWorkspace(overrides = {}) {
     renderer: "cesium",
     values: {
       renderer: "cesium",
-      backend: "copc-js",
+      backend: "rust",
       colorMode: "elevation",
       pointSize: 3,
       maxRenderedPoints: 250_000,
@@ -291,7 +291,7 @@ test("includes Terrain estimate and approval code only for an explicitly request
     renderer: "cesium",
     values: {
       renderer: "cesium",
-      backend: "copc-js",
+      backend: "rust",
       schemaOptionValues: { "coordinates.heightOffsetMeters": 8 },
     },
     source: "https://example.test/area.copc.laz",
@@ -472,7 +472,7 @@ test("generates Cesium numeric ramps as runtime styles and Three.js ramps as con
   const cesiumCode = generateWorkspace({
     values: {
       renderer: "cesium",
-      backend: "copc-js",
+      backend: "rust",
       colorMode: "dimension",
       schemaOptionValues: {
         "style.dimension": dimension,
@@ -481,7 +481,7 @@ test("generates Cesium numeric ramps as runtime styles and Three.js ramps as con
       },
     },
   }).code;
-  assert.match(cesiumCode, /new CopcJsBackend\(\{ extraDimensions: \['canopy_height'\]\s\}\)/u);
+  assert.match(cesiumCode, /new RustCopcBackend\(\{ extraDimensions: \['canopy_height'\]\s\}\)/u);
   assert.match(cesiumCode, /layer\.setStyle\(\{ colorMode: 'dimension', dimension: \{/u);
   assert.match(cesiumCode, /dimensionFilter: \{ max: 20, min: 2, missingValue: -9999, name: 'canopy_height' \}/u);
   const cesiumConstructor = cesiumCode.slice(cesiumCode.indexOf("const options"), cesiumCode.indexOf("const layer"));
@@ -491,7 +491,7 @@ test("generates Cesium numeric ramps as runtime styles and Three.js ramps as con
     renderer: "three",
     values: {
       renderer: "three",
-      backend: "copc-js",
+      backend: "rust",
       colorMode: "dimension",
       schemaOptionValues: {
         "style.dimension": dimension,

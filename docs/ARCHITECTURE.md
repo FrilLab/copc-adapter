@@ -35,7 +35,7 @@ See [workspace development](monorepo-development.md).
 
 The project-owned backend boundary defaults to Rust/WASM, whose browser point
 decoding uses a bounded Worker pool when Workers are available. Callers can
-explicitly select `copc-js` or inject their own backend.
+inject their own backend.
 
 ```text
 Browser-readable COPC URL
@@ -54,7 +54,7 @@ renderer-neutral TypeScript streaming core
         ├─ cache, generations, and stale-work handling
         └─ public lifecycle and diagnostics
         ↓
-point preparation (Rust fused path or TypeScript copc-js path)
+point preparation (Rust fused path or TypeScript injected-backend path)
         ├─ source coordinates → WGS84 geographic coordinates
         ├─ WGS84 geographic → WGS84 ECEF/world coordinates
         └─ project-owned typed buffers, attributes, and statistics
@@ -69,9 +69,9 @@ renderer adapter
 - Browser TypeScript owns HTTP Range requests, CORS-visible response
   validation, source factories, worker scheduling, cancellation, and stale
   generation handling.
-- `CopcJsBackend` uses the `copc` implementation for metadata, hierarchy, and
-  point-view loading. The project-owned TypeScript boundary selects requested
-  fields and converts point views into typed buffers.
+- An injected `CopcBackend` may return point views instead of prepared buffers.
+  The project-owned TypeScript boundary then selects requested fields and
+  converts those views into typed buffers.
 - `copc-adapter-core` owns renderer-neutral LAS/COPC metadata and hierarchy parsing,
   LAZ node decompression, supported point-format interpretation, requested
   field selection, source-coordinate buffer creation, the opt-in reusable
@@ -88,9 +88,10 @@ renderer adapter
   cancellation, and diagnostics. The adaptive distance uses only plain
   perspective-frustum values, so Cesium and Three.js feed the same footprint,
   overscan, hard-cap, and hysteresis policy.
-- The `copc-js` path uses the project WKT parsing helpers and `proj4js` where a
-  projected CRS is present, then computes WGS84 ECEF/world coordinates in
-  TypeScript. The Rust path performs decode, CRS, ECEF preparation, and
+- Sources without a prepared-point path use the project WKT parsing helpers and
+  `proj4js` where a projected CRS is present, then compute WGS84 ECEF/world
+  coordinates in TypeScript. `createPointTransformer.ts` is the owner of the
+  `proj4` runtime dependency, which also serves public coordinate helpers. The Rust path performs decode, CRS, ECEF preparation, and
   point reductions in one Worker job. Both paths return the same
   `PreparedPointData` contract, retaining source, WGS84 geographic, and WGS84
   ECEF values as `Float64Array`s.
@@ -110,20 +111,18 @@ renderer adapter
 `async` I/O does not move parsing or decoding off the main thread. The current
 production ownership is:
 
-| Stage | `backend: 'copc-js'` | `backend: 'rust'` | Cesium / GPU boundary |
+| Stage | Injected point-view backend | `backend: 'rust'` | Cesium / GPU boundary |
 | --- | --- | --- | --- |
-| Open, metadata, and hierarchy | Main thread: `Copc.create` and hierarchy loading/parsing through `copc`. | Main thread: `RustCopcReader` performs metadata and hierarchy parsing through Rust/WASM. | Not involved. |
-| Range I/O and streaming policy | Main thread owns Range requests, response validation, hierarchy selection, scheduling, cancellation, and caches. | Same; the Worker does not fetch source bytes or choose nodes. | Camera/view updates enter through the main-thread Cesium adapter. |
-| LAZ decode and point preparation | Main thread: `Copc.loadPointDataView`, followed by TypeScript coordinate preparation and typed-buffer creation. These decode events are marked `blocksMainThread: true`. | When browser `Worker` is available, the bounded Rust Worker pool decodes LAZ and prepares source/geographic/ECEF buffers, requested fields, and statistics. Input chunks and results cross the Worker boundary as transferred buffers. | Renderer-facing data is returned to the main thread. |
+| Open, metadata, and hierarchy | Owned by the injected backend. | Main thread: `RustCopcReader` performs metadata and hierarchy parsing through Rust/WASM. | Not involved. |
+| Range I/O and streaming policy | The injected backend owns its reads; the main thread owns hierarchy selection, scheduling, cancellation, and caches. | Main thread owns Range requests and response validation as well; the Worker does not fetch source bytes or choose nodes. | Camera/view updates enter through the main-thread Cesium adapter. |
+| LAZ decode and point preparation | Decoding is owned by the injected backend, followed by TypeScript coordinate preparation and typed-buffer creation on the main thread. | When browser `Worker` is available, the bounded Rust Worker pool decodes LAZ and prepares source/geographic/ECEF buffers, requested fields, and statistics. Input chunks and results cross the Worker boundary as transferred buffers. | Renderer-facing data is returned to the main thread. |
 | Renderer preparation and submission | Main thread. | Main thread, after Worker results arrive. | Cesium layer and node `PrimitiveCollection` creation, `Cartesian3` wrapping, `PointPrimitiveCollection` updates, and styling run on the main thread. Cesium submits WebGL work for browser/GPU execution; this does not make adapter-side primitive preparation a Worker task. |
 
 The default Rust pool size is derived from `navigator.hardwareConcurrency` and
 capped at four Workers. Dispatch never assigns more active jobs than the
 configured pool size; the streaming scheduler separately bounds node loads.
 
-The trace follows `CopcJsSource.loadPointDataView` in
-`packages/adapter/core/copc/backend/copcJsBackend.ts`, Rust range reads and
-prepared-node dispatch in `packages/adapter/core/copc/rustCopcReader.ts`, Worker
+The trace follows Rust range reads and prepared-node dispatch in `packages/adapter/core/copc/rustCopcReader.ts`, Worker
 jobs in `packages/adapter/core/copc/rustCopcDecodeWorker.ts` and
 `rustCopcDecodeWorkerPool.ts`, streaming/cache/render handoff in
 `packages/adapter/core/streaming/CopcStreamingController.ts`, and Cesium
@@ -131,8 +130,8 @@ primitive updates in `packages/adapter/cesium/render/CopcPointRenderer.ts`.
 
 If `Worker` is unavailable, the Rust backend uses its Rust/WASM decode and
 preparation path on the main thread. This is an environment capability path,
-not a retry through `copc-js`; Worker failures are surfaced as backend errors.
-Neither backend moves Cesium rendering or camera controls into a Worker.
+not a retry through another backend; Worker failures are surfaced as backend errors.
+The backend does not move Cesium rendering or camera controls into a Worker.
 
 The packed external Vite consumers exercise the public Rust/WASM default
 including Worker decode and preparation. The earlier explicit Rust selection
@@ -140,9 +139,13 @@ was used to measure the Autzen
 camera-input and Worker diagnostics run is recorded in
 [`issue-208-worker-responsiveness.md`](benchmarks/issue-208-worker-responsiveness.md).
 
-The explicit `copc-js` backend uses the TypeScript reference preparation path.
 The default uses fused Rust preparation and reports backend failures to the
-caller.
+caller. Injected backends without `loadPreparedPointData` use the TypeScript
+preparation path.
+
+`copc` is a development-only dependency. Its reader is kept as a differential
+oracle in `packages/adapter/test/support/copc-js-oracle/`, outside the
+production import graph and the published package.
 
 The repository contains `crates/core` and `crates/wasm`. The former
 is the native-testable domain implementation; the latter exposes the existing
@@ -191,8 +194,8 @@ the named buffers. Rust/WASM marks its returned source buffer as
 `copc-source`; the Worker transfers owned ArrayBuffers and TypeScript copies
 out of WASM linear memory before cache insertion. This is the stable seam for
 the backend-neutral renderer boundary. Rust/WASM returns the same contract
-directly from its fused decode/CRS/ECEF/statistics operation, while copc-js
-continues to use the TypeScript reference implementation.
+directly from its fused decode/CRS/ECEF/statistics operation, while injected
+point-view backends use the TypeScript preparation path.
 
 ### Coordinate Transform Plan (version 1)
 
@@ -369,7 +372,7 @@ renderer-specific local representation
 Projected COPC metadata is currently expected to provide usable WKT. The
 current parser handles the project’s supported WKT shape and reports malformed
 or unsupported CRS metadata during loading; it does not promise general PROJ
-coverage. This is the reference path used by copc-js and injected decoders.
+coverage. This is the path used by injected point-view backends and decoders.
 
 ### Rust CRS path
 
@@ -403,7 +406,7 @@ for the compatibility matrix and
 for the core/WASM API and integration evidence.
 
 Existing `proj4js` behavior is useful as a differential reference for the
-copc-js path. Reference output is not automatically the specification:
+Rust path. Reference output is not automatically the specification:
 authoritative CRS definitions
 and source metadata determine correctness. When implementations disagree, the
 project should inspect the WKT and metadata, consult the authoritative CRS
@@ -525,7 +528,7 @@ Architecture changes should preserve these properties:
 - HTTP Range semantics remain explicit and structured; a source that ignores
   Range is not silently treated as an efficient stream.
 - Rust backend failures are surfaced as Rust/backend errors and are never
-  silently retried through `copc-js`.
+  silently retried through another backend.
 - Requested point fields remain explicit, and unavailable source attributes
   remain unavailable.
 - Coordinate-space labels and high-precision intermediate values are preserved

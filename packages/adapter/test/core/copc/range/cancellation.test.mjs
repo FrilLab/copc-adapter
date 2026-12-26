@@ -6,7 +6,7 @@ import {
   RANGE_CANCELLATION_REASON,
   RangeRequestDiagnosticsRecorder,
 } from "../../../../core/copc/range/requestDiagnostics.ts";
-import { createCopcGetter } from "../../../../core/copc/getter/createCopcGetter.ts";
+import { createCopcGetter } from "../../../support/copc-js-oracle/createCopcGetter.ts";
 
 function createByteSource(readRange) {
   return {

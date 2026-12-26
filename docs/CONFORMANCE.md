@@ -10,8 +10,10 @@ correct result.
 
 ## COPC backend conformance
 
-The backend contract is exercised against the available production backends:
-the default Rust/WASM implementation and the explicit `copc-js` implementation.
+The Rust/WASM production backend is checked against project-owned golden
+fixtures and a test-only `copc-js` oracle in
+`packages/adapter/test/support/copc-js-oracle/`. The oracle is not published
+and cannot be selected through the public API.
 The comparison should cover:
 
 - metadata, including LAS scale/offset, bounds, COPC cube, spacing, and WKT;
@@ -25,7 +27,7 @@ The comparison should cover:
 
 The current Rust implementation is intentionally a supported LAS 1.4 subset,
 including point formats 6, 7, and 8. Rust failures surface as structured
-backend errors without retrying through `copc-js`.
+backend errors without retrying through another backend.
 
 The shared Rust behavior is implemented in `crates/core` and is exercised
 by native tests. `crates/wasm` only adapts those typed results and errors

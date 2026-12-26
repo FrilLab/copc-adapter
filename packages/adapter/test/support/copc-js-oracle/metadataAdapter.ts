@@ -1,7 +1,7 @@
 import type { Copc } from "copc";
-import type { CopcMetadata } from "../types/copc";
-import { resolveCopcCrsMetadata } from "../../coordinates/crs/copcCrsMetadata";
-import type { CopcCrsWktProvenance } from "../../coordinates/crs/copcCrsMetadata";
+import type { CopcMetadata } from "../../../core/copc/types/copc";
+import { resolveCopcCrsMetadata } from "../../../core/coordinates/crs/copcCrsMetadata";
+import type { CopcCrsWktProvenance } from "../../../core/coordinates/crs/copcCrsMetadata";
 
 export function toCopcMetadata(
   copc: Copc,

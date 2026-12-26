@@ -162,7 +162,7 @@ type WorkspaceRefinementAlgorithm = import("@frillab/copc-adapter/cesium").Refin
 type WorkspaceRangePolicy = import("@frillab/copc-adapter/cesium").RangeValidationPolicy;
 type WorkspaceBackendName = import("@frillab/copc-adapter/cesium").CopcBackendName;
 type WorkspaceExtraDimensions = NonNullable<
-  import("@frillab/copc-adapter/cesium").CopcJsBackendOptions["extraDimensions"]
+  import("@frillab/copc-adapter/cesium").RustCopcBackendOptions["extraDimensions"]
 >;
 type WorkspaceRustBackend = import("@frillab/copc-adapter/cesium").RustCopcBackendOptions;
 type WorkspaceInputSource = import("@frillab/copc-adapter/cesium").CopcInputSource;
@@ -184,7 +184,8 @@ export type WorkspaceRangePolicyChoicesMatch = AssertEqual<
   WorkspaceRangePolicy
 >;
 export type WorkspaceBackendChoicesMatch = AssertEqual<
-  SchemaChoiceValues<"adapter.backend">,
+  // The shared schema still describes copc-js for older pinned npm releases.
+  Exclude<SchemaChoiceValues<"adapter.backend">, "copc-js">,
   WorkspaceBackendName
 >;
 export type WorkspaceExtraDimensionNamesSupported = Assert<

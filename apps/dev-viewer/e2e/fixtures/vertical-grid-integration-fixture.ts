@@ -1,6 +1,5 @@
 import * as Cesium from "cesium";
 import {
-  CopcJsBackend,
   CopcCesiumLayer,
   RustCopcBackend,
   RustCrsTransformer,
@@ -17,11 +16,13 @@ import {
   createPointTransformer,
   createProjectPointTransformer,
 } from "../../../../packages/adapter/core/coordinates/transform/createPointTransformer";
+import { decodeCopcPointBuffer } from "../../../../packages/adapter/core/wasm/copcDecoder";
+import { typescriptPreparationBackend } from "./typescript-preparation-backend";
 
 type LayerOptions = {
   id: string;
   source: string;
-  backend?: "copc-js" | "rust";
+  backend?: "custom" | "rust";
   gridId?: string;
   heightOffsetMeters?: number;
   workers?: boolean;
@@ -442,7 +443,8 @@ integrationWindow.__VERTICAL_GRID_INTEGRATION__ = {
         // This fixture asserts exact source-Z conversion across grid paths.
         // Other browser coverage exercises the default compact E layout.
         coordinateCacheLayout: "A",
-        backend: options.backend ?? "copc-js",
+        backend:
+          options.backend === "rust" ? "rust" : typescriptPreparationBackend,
         ...(options.gridId
           ? { verticalTransform: grids.get(options.gridId) }
           : {}),
@@ -735,7 +737,7 @@ integrationWindow.__VERTICAL_GRID_INTEGRATION__ = {
   async compareBackends(source, gridId, workers = true) {
     const verticalGrid = grids.get(gridId);
     if (!verticalGrid) throw new Error(`Unknown vertical grid ${gridId}`);
-    const javascriptSource = await new CopcJsBackend().open(source);
+    const typescriptSource = await typescriptPreparationBackend.open(source);
     const originalWorker = globalThis.Worker;
     let rustSource;
     try {
@@ -757,14 +759,14 @@ integrationWindow.__VERTICAL_GRID_INTEGRATION__ = {
       }
     }
     try {
-      const queue = [javascriptSource.getRootHierarchyPage()];
+      const queue = [typescriptSource.getRootHierarchyPage()];
       let node;
       const visited = new Set<string>();
       while (queue.length > 0 && !node && visited.size < 64) {
         const page = queue.shift()!;
         if (visited.has(page.key)) continue;
         visited.add(page.key);
-        const subtree = await javascriptSource.loadHierarchyPage(page);
+        const subtree = await typescriptSource.loadHierarchyPage(page);
         node = subtree.nodes.find(
           (candidate) => candidate.pointCount > 0 && candidate.pointDataLength > 0,
         );
@@ -772,10 +774,12 @@ integrationWindow.__VERTICAL_GRID_INTEGRATION__ = {
       }
       if (!node) throw new Error("Synthetic COPC has no point-data hierarchy node");
       const fields = createCopcPointFieldSelection(["position"]);
-      const javascriptBuffer = await javascriptSource.loadPointDataBuffer!(node, fields);
-      const javascriptPrepared = transformPointBufferToPreparedPointData(
-        javascriptSource.getMetadata(),
-        javascriptBuffer,
+      const typescriptBuffer = await decodeCopcPointBuffer(
+        await typescriptSource.loadPointDataView(node, fields),
+      );
+      const typescriptPrepared = transformPointBufferToPreparedPointData(
+        typescriptSource.getMetadata(),
+        typescriptBuffer,
         7.5,
         verticalGrid,
       );
@@ -783,38 +787,38 @@ integrationWindow.__VERTICAL_GRID_INTEGRATION__ = {
         await rustSource.loadPreparedPointData!(node, fields),
         verticalGrid,
       );
-      const comparedPoints = Math.min(32, javascriptPrepared.pointCount, rustPrepared.pointCount);
+      const comparedPoints = Math.min(32, typescriptPrepared.pointCount, rustPrepared.pointCount);
       let maxHeightDifferenceMeters = 0;
       let maxEcefDifferenceMeters = 0;
       let sourceCoordinatesEqual = true;
       for (let index = 0; index < comparedPoints; index += 1) {
         const offset = index * 3;
         sourceCoordinatesEqual &&=
-          javascriptPrepared.source.coordinates[offset] === rustPrepared.source.coordinates[offset] &&
-          javascriptPrepared.source.coordinates[offset + 1] === rustPrepared.source.coordinates[offset + 1] &&
-          javascriptPrepared.source.coordinates[offset + 2] === rustPrepared.source.coordinates[offset + 2];
+          typescriptPrepared.source.coordinates[offset] === rustPrepared.source.coordinates[offset] &&
+          typescriptPrepared.source.coordinates[offset + 1] === rustPrepared.source.coordinates[offset + 1] &&
+          typescriptPrepared.source.coordinates[offset + 2] === rustPrepared.source.coordinates[offset + 2];
         maxHeightDifferenceMeters = Math.max(
           maxHeightDifferenceMeters,
           Math.abs(
-            javascriptPrepared.geographic.coordinates[offset + 2] -
+            typescriptPrepared.geographic.coordinates[offset + 2] -
               rustPrepared.geographic.coordinates[offset + 2],
           ),
         );
         maxEcefDifferenceMeters = Math.max(
           maxEcefDifferenceMeters,
           Math.hypot(
-            javascriptPrepared.world.coordinates[offset] -
+            typescriptPrepared.world.coordinates[offset] -
               rustPrepared.world.coordinates[offset],
-            javascriptPrepared.world.coordinates[offset + 1] -
+            typescriptPrepared.world.coordinates[offset + 1] -
               rustPrepared.world.coordinates[offset + 1],
-            javascriptPrepared.world.coordinates[offset + 2] -
+            typescriptPrepared.world.coordinates[offset + 2] -
               rustPrepared.world.coordinates[offset + 2],
           ),
         );
       }
       const worker = rustSource.getWorkerDiagnostics?.();
       return {
-        pointCount: javascriptPrepared.pointCount,
+        pointCount: typescriptPrepared.pointCount,
         comparedPoints,
         maxHeightDifferenceMeters,
         maxEcefDifferenceMeters,
@@ -829,7 +833,7 @@ integrationWindow.__VERTICAL_GRID_INTEGRATION__ = {
           : {}),
       };
     } finally {
-      javascriptSource.destroy?.();
+      typescriptSource.destroy?.();
       rustSource.destroy?.();
     }
   },

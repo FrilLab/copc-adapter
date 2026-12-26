@@ -165,7 +165,7 @@ export type CopcCesiumLayerOptions = {
   maxRenderedPoints?: number;
   /** Overrides for the default streaming selection limits and refinement strategy. */
   streaming?: CopcStreamingOptions;
-  /** Defaults to Rust/WASM. Specify `copc-js` or a custom backend explicitly. */
+  /** Defaults to Rust/WASM. Pass a `CopcBackend` object to inject a custom backend. */
   backend?: CopcBackendSelection;
   /** Decoder used to convert point-data views into project point buffers. */
   decoder?: CopcPointDecoder;

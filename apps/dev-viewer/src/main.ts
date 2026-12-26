@@ -6,8 +6,6 @@ import {
   CopcCesiumLayer,
   probeCopcSource,
   type CopcBackendName,
-  CopcJsBackend,
-  type CopcJsBackendOptions,
   RustCopcBackend,
   type RustCopcBackendOptions,
   type CopcCesiumPointStyle,
@@ -845,12 +843,6 @@ function installDebugAdapter(
   return adapter;
 }
 
-function getSelectedBackend(): CopcBackendName {
-  return new URLSearchParams(window.location.search).get("backend") === "copc-js"
-    ? "copc-js"
-    : "rust";
-}
-
 function getLayerOptions(
   source: string | File = getCopcUrl(),
   config?: DevViewerConfig,
@@ -937,7 +929,7 @@ function getLayerOptions(
     url: source,
     ...(workbenchOptions ?? {
       colorMode: issueScenario ? "elevation" : "rgb",
-      backend: getSelectedBackend(),
+      backend: "rust",
       pointSize: issueScenario ? 2 : 3,
       rangeValidation,
       ...(issueScenario && maxRenderedPoints !== undefined
@@ -1071,13 +1063,9 @@ function createWorkbenchBackend(
 ): CopcBackendSelection | undefined {
   return resolveSchemaBackendSelection(
     applicationPlan,
-    ({ backend, extraDimensions }) => backend === "rust"
-      ? new RustCopcBackend({
-          extraDimensions: extraDimensions as RustCopcBackendOptions["extraDimensions"],
-        })
-      : new CopcJsBackend({
-          extraDimensions: extraDimensions as CopcJsBackendOptions["extraDimensions"],
-        }),
+    ({ extraDimensions }) => new RustCopcBackend({
+      extraDimensions: extraDimensions as RustCopcBackendOptions["extraDimensions"],
+    }),
   ) as CopcBackendSelection | undefined;
 }
 
@@ -1454,12 +1442,13 @@ async function main(): Promise<void> {
   const requestedBackend = params.get("backend");
   if (
     requestedBackend !== null &&
-    requestedBackend !== "copc-js" &&
     requestedBackend !== "rust"
   ) {
     reportStartupIssue(
       "backend",
-      'Unknown backend selection; choose "copc-js" or "rust".',
+      requestedBackend === "copc-js"
+        ? 'The "copc-js" backend was removed. Remove the backend parameter or choose "rust".'
+        : 'Unknown backend selection; choose "rust".',
     );
   }
   const requestedRefinementAlgorithm = params.get("refinementAlgorithm");
@@ -1556,10 +1545,7 @@ async function main(): Promise<void> {
   const baseInitialConfig: DevViewerConfig = {
     renderer,
     cesiumRenderer,
-    backend:
-      initialOptions.backend === "rust" || initialOptions.backend === "copc-js"
-        ? initialOptions.backend
-        : getSelectedBackend(),
+    backend: "rust",
     refinementAlgorithm:
       initialOptions.streaming?.refinementAlgorithm ?? "foveated",
     motionLookahead: initialOptions.streaming?.motionLookahead ?? true,

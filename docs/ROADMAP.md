@@ -22,7 +22,7 @@ The current main branch provides:
 - bounded node and point workload;
 - a default Rust/WASM path for LAS/COPC parsing, hierarchy interpretation,
   LAZ decoding, and requested point-field extraction;
-- an explicit `copc-js` transition backend;
+- injectable project-compatible COPC backends;
 - CesiumJS and Three.js adapters;
 - root, Cesium, and Three.js package exports; and
 - typed project-owned metadata, point buffers, diagnostics, and lifecycle

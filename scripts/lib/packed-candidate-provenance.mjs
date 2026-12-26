@@ -1,5 +1,35 @@
 import path from "node:path";
 
+/** Reference-only packages that must never reach an Adapter consumer. */
+const TEST_ONLY_RUNTIMES = ["copc", "laz-perf"];
+
+/** Reject a tarball or clean consumer that still depends on or ships copc.js. */
+export function assertNoJavaScriptBackendRuntime({
+  candidateManifest,
+  installedLock,
+  packedEntries,
+}) {
+  for (const name of TEST_ONLY_RUNTIMES) {
+    for (const field of ["dependencies", "optionalDependencies", "peerDependencies"]) {
+      if (candidateManifest[field]?.[name] !== undefined) {
+        throw new Error(`Packed adapter must not declare ${name} in ${field}.`);
+      }
+    }
+    const installed = Object.keys(installedLock.packages ?? {}).find((key) =>
+      key.endsWith(`node_modules/${name}`),
+    );
+    if (installed !== undefined) {
+      throw new Error(`Clean Adapter consumer unexpectedly installed ${installed}.`);
+    }
+  }
+  const leaked = [...packedEntries].find((entry) =>
+    /laz-?perf|copcJsBackend|copc-js-oracle/iu.test(entry),
+  );
+  if (leaked !== undefined) {
+    throw new Error(`Packed adapter contains a removed JavaScript backend file: ${leaked}`);
+  }
+}
+
 export function assertPackedCandidateInstall({
   candidatePath,
   candidateManifest,

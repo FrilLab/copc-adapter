@@ -547,7 +547,7 @@ test("shares Advanced attribute and coordinate-cache policies", async ({ page })
   const pageErrors: string[] = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
   const params = new URLSearchParams({
-    backend: "copc-js",
+    backend: "rust",
     colorMode: "rgb",
     pointSize: "7",
     maxNodes: "8",

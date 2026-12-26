@@ -60,7 +60,7 @@ import type {
   CopcThreePointRenderer,
   CopcThreeRendererPerformanceSnapshot,
 } from "./types";
-import { getCopcSourceIdentity } from "../../core/copc/getter/createCopcGetter";
+import { getCopcSourceIdentity } from "../../core/copc/range/sourceIdentity";
 import { resolveCopcExtraDimensionSelection } from "../../core/copc/points/extraDimensions";
 import {
   cloneCopcElevationRange,

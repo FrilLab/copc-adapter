@@ -55,7 +55,7 @@ type VerticalGridIntegration = {
   createLayer(options: {
     id: string;
     source: string;
-    backend?: "copc-js" | "rust";
+    backend?: "custom" | "rust";
     gridId?: string;
     heightOffsetMeters?: number;
     workers?: boolean;
@@ -405,7 +405,7 @@ async function createLayer(
   id: string,
   source: string,
   options: {
-    backend?: "copc-js" | "rust";
+    backend?: "custom" | "rust";
     gridId?: string;
     heightOffsetMeters?: number;
     workers?: boolean;
@@ -983,7 +983,7 @@ test("Cesium applies opt-in GTX correction once through streaming, reload, bound
   const baselineLoad = await createLayer(page, "baseline", source);
   expect(baselineLoad.error).toBeUndefined();
   const baseline = await pickLayerPoint(page, "baseline");
-  expect(baseline.backend).toBe("copc-js");
+  expect(baseline.backend).toBe("custom");
   expect(baseline.source).toBeTruthy();
   const usSurveyFoot = 1200 / 3937;
   expectNear(baseline.height, baseline.source!.z * usSurveyFoot, 0.01);
@@ -1190,18 +1190,18 @@ test("browser WKT2 compound axes and EGM2008 grid match the offline CRS control"
   expectNear(geographicResult.projected.z, geographicPoint.z, 1e-9);
 });
 
-test("Cesium Rust/WASM Worker and non-Worker paths match JavaScript correction", async ({ page }) => {
+test("Cesium Rust/WASM Worker and non-Worker paths match TypeScript correction", async ({ page }) => {
   test.setTimeout(300_000);
   await gotoFixture(page);
   const source = sourceUrl("backend-parity");
   const syntheticGrid = await grid(page, -15);
 
-  expect(await createLayer(page, "js", source, { gridId: syntheticGrid })).toEqual({});
-  const javascript = await pickLayerPoint(page, "js");
-  expect(javascript.backend).toBe("copc-js");
+  expect(await createLayer(page, "typescript", source, { gridId: syntheticGrid })).toEqual({});
+  const typescript = await pickLayerPoint(page, "typescript");
+  expect(typescript.backend).toBe("custom");
 
   await page.evaluate(() =>
-    window.__VERTICAL_GRID_INTEGRATION__!.setShow("js", false),
+    window.__VERTICAL_GRID_INTEGRATION__!.setShow("typescript", false),
   );
   expect(
     await createLayer(page, "rust-worker", source, {

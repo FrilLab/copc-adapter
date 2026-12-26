@@ -4,6 +4,8 @@
 Rust/WASM default transition within the supported contract recorded below. The
 transition retains explicit `copc-js` selection and requires review of #469
 before release. This does not approve publication or removal of `copc-js`.
+Removal was later approved separately under
+[#470](https://github.com/FrilLab/copc-adapter/issues/470).
 
 The evidence below describes the stage 4 workspace, when `copc-js` was still
 the default.

@@ -41,7 +41,7 @@ type CopcDebugState = {
     rgb?: { red: number; green: number; blue: number };
   };
   lastError?: string;
-  backend: "copc-js" | "rust" | "custom";
+  backend: "rust" | "custom";
   performance: Record<string, number>;
   pointCache: {
     cacheByteBudget: number;
@@ -599,42 +599,19 @@ test("keeps constrained oblique hierarchy coverage aligned with camera direction
   expect(largeDistance.hierarchy?.pageRequests).toBeGreaterThan(0);
 });
 
-test("uses the same constrained view hierarchy policy with copc-js", async ({
+test("reports the removed copc-js backend without loading through another backend", async ({
   page,
 }) => {
-  await page.goto("/?scenario=issue128&backend=copc-js&debugPanel=false");
-
-  await expect
-    .poll(() => getDebugState(page), { timeout: 120_000 })
-    .toMatchObject({
-      viewerReady: true,
-      layerLoaded: true,
-      backend: "copc-js",
-    });
-  await expect
-    .poll(async () => (await getDebugState(page)).renderedPointCount, {
-      timeout: 120_000,
-    })
-    .toBeGreaterThan(0);
-
-  const beforeRotation = await getCompletedDebugState(page);
-  await page.evaluate(() => {
-    window.__COPC_DEBUG__?.setCameraPitch(-35);
-    window.__COPC_DEBUG__?.setCameraHeading(90);
+  const sampleRequests: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes(".copc.laz")) sampleRequests.push(request.url());
   });
-  await expect
-    .poll(async () => (await getDebugState(page)).streamingUpdateCount, {
-      timeout: 120_000,
-    })
-    .toBeGreaterThan(beforeRotation.streamingUpdateCount);
-  const rotated = await getDebugState(page);
-
-  expect(rotated.renderedPointCount).toBeGreaterThan(0);
-  expect(rotated.hierarchy?.pageRequests).toBeGreaterThan(0);
-  expect(rotated.hierarchy?.pageCacheHits).toBeGreaterThan(
-    beforeRotation.hierarchy?.pageCacheHits ?? 0,
+  await page.goto("/?backend=copc-js");
+  await expect(page.locator("#configuration-error")).toContainText(
+    'The "copc-js" backend was removed',
   );
-  expect(rotated.lastError).toBeUndefined();
+  await expect(page.locator("#apply-settings")).toBeDisabled();
+  expect(sampleRequests).toEqual([]);
 });
 
 test("manual height offset keeps picked points aligned with the globe shown or hidden", async ({

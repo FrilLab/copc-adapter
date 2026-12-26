@@ -136,10 +136,9 @@ export function mountDevViewerControls(
     return options.sourcePresets.get(sourceSelect.value);
   };
   const refreshDimensionContext = (): void => {
-    const backend = values["adapter.backend"] === "copc-js" ? "copc-js" : "rust";
     numericDimensions = getWorkbenchNumericDimensions(
       sourceMetadata,
-      backend,
+      "rust",
       decodedExtraDimensions,
       intensityDecoded,
     );

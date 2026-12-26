@@ -3,6 +3,7 @@ import {
   CopcThreeLayer,
   type CopcThreeLayerSnapshot,
 } from "@frillab/copc-adapter/three";
+import { typescriptPreparationBackend } from "./typescript-preparation-backend";
 
 export type ThreeLifecycleState = {
   snapshot: CopcThreeLayerSnapshot;
@@ -61,12 +62,14 @@ const source = params.get("source") ?? "/samples/autzen.copc.laz";
 const requestedBackend = params.get("backend");
 if (
   requestedBackend &&
-  requestedBackend !== "copc-js" &&
+  requestedBackend !== "custom" &&
   requestedBackend !== "rust"
 ) {
   throw new Error(`Unsupported Three.js lifecycle backend: ${requestedBackend}`);
 }
-const backend = requestedBackend ?? "rust";
+// "custom" exercises TypeScript point preparation through an injected backend.
+const backend =
+  requestedBackend === "custom" ? typescriptPreparationBackend : "rust";
 const container = document.querySelector<HTMLElement>("#viewer");
 if (!container) throw new Error("Three.js lifecycle container is missing");
 

@@ -9,7 +9,8 @@ import { execFileSync } from "node:child_process";
 import { performance } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
 
-import { CopcJsBackend, RustCopcBackend } from "../index.ts";
+import { RustCopcBackend } from "../index.ts";
+import { CopcJsBackend } from "../test/support/copc-js-oracle/copcJsBackend.ts";
 import {
   applyPreparedPointHeightOffset,
   transformPointBufferToPreparedPointData,
@@ -2035,7 +2036,7 @@ const binaryRuntimes = {
     path.join(packageDirectory, "core", "wasm", "copc_adapter_wasm.wasm"),
   ),
   lazPerfWasm: await describeRuntimeFile(
-    path.join(packageDirectory, "core", "wasm", "laz-perf.wasm"),
+    path.join(repositoryDirectory, "node_modules", "laz-perf", "lib", "web", "laz-perf.wasm"),
   ),
 };
 const crsFixtureFilePath = path.join(
@@ -2203,7 +2204,7 @@ console.log(
           },
           cachedSourceXYZ: "A only: read the retained original Source XYZ directly",
         },
-        backends: "default copc-js plus TypeScript and explicitly selected Rust/WASM, measured separately on the same local file, root node, and requested fields; this runner does not exercise browser Workers",
+        backends: "test-only copc-js oracle plus TypeScript and default Rust/WASM, measured separately on the same local file, root node, and requested fields; this runner does not exercise browser Workers",
         synthetic: "10k/100k/250k/1M deterministic WGS84 positions; counts above 250k are benchmark-only and exceed typical production point budgets",
         data: "Autzen is required; SoFi runs only when COPC_CACHE_BENCHMARK_SOFI=1; each local file size and registered SHA-256 are reported",
         accuracyAcceptance: {

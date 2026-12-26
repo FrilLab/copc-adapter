@@ -1,6 +1,7 @@
 import { createCopcContext } from "../copc/context/createCopcContext";
 import type { CopcSource, CopcWorkerDiagnostics } from "../copc/backend/types";
 import {
+  assertCopcBackendSelection,
   getCopcBackendName,
   type CopcBackendSelection,
   type CopcBackendName,
@@ -113,7 +114,7 @@ import type { RangeRequestDiagnostics } from "../copc/range/requestDiagnostics";
 import type { RangeValidationPolicy } from "../copc/range/types";
 import type { CopcInputSource } from "../copc/range/types";
 import type { CopcExtraDimensionSelection } from "../copc/points/extraDimensions";
-import { getCopcSourceIdentity } from "../copc/getter/createCopcGetter";
+import { getCopcSourceIdentity } from "../copc/range/sourceIdentity";
 import {
   DEFAULT_REFINEMENT_ALGORITHM,
   normalizeRefinementFocus,
@@ -148,7 +149,7 @@ export type CopcStreamingControllerOptions = {
   streaming?: Partial<StreamingSelectionOptions>;
   /** Canonical rendered-point workload budget; overrides streaming.maxRenderedPoints. Defaults to 250,000. */
   maxRenderedPoints?: number;
-  /** Defaults to Rust/WASM. Specify `copc-js` or a custom backend explicitly. */
+  /** Defaults to Rust/WASM. Pass a `CopcBackend` object to inject a custom backend. */
   backend?: CopcBackendSelection;
   /** Manual additive correction in metres applied to ellipsoidal point height. Defaults to 0. */
   heightOffsetMeters?: number;
@@ -678,6 +679,7 @@ class CopcStreamingCoreImplementation<TPointData> {
   private predictivePrefetchHierarchyPageCacheHitCount = 0;
 
   constructor(options: CopcStreamingControllerOptions) {
+    assertCopcBackendSelection(options.backend);
     const selectedCacheLayout = (options as InternalStreamingOptions)[
       INTERNAL_CACHE_LAYOUT
     ];

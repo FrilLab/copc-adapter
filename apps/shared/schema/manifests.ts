@@ -105,7 +105,21 @@ export const PLAYGROUND_OPACITY_RESET_VALUES = {
 export const NPM_0_7_1_OPACITY_RESET_VALUES = PLAYGROUND_OPACITY_RESET_VALUES;
 
 const workspaceCapabilities = [
-  ...npm06Capabilities,
+  // The workspace package no longer ships the JavaScript backend.
+  "renderer.cesium",
+  "renderer.three",
+  "source.probe",
+  "source.load",
+  "backend.rust",
+  "source.file-blob",
+  "source.range-policy",
+  "cache.point-buffer",
+  "cesium.batched-renderer",
+  "cesium.shader-point-size",
+  "cesium.runtime-style",
+  "cesium.refinement-focus",
+  "streaming.predictive-prefetch",
+  "three.point-picking",
   "renderer.layer-opacity",
   "cesium.clipping-volume",
   "cesium.attribute-loading",

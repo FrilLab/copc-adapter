@@ -37,8 +37,6 @@ export {
 } from "./core/copc/errors";
 export type { CopcBackendErrorCode, CopcLoadStage } from "./core/copc/errors";
 export {
-  CopcJsBackend,
-  copcJsBackend,
   RustCopcBackend,
   rustCopcBackend,
 } from "./core/copc/backend";
@@ -47,7 +45,6 @@ export type {
   CopcBackendName,
   CopcBackendOpenOptions,
   CopcBackendSelection,
-  CopcJsBackendOptions,
   CopcPointLoadOptions,
   CopcSource,
   CopcWorkerDiagnostics,

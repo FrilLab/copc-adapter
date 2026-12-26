@@ -17,9 +17,9 @@ Browser / TypeScript
   cache / generation
        ↓
 point preparation
-  copc-js path
-  또는
   Rust/WASM path
+  또는
+  사용자 정의 backend의 TypeScript path
        ↓
 renderer-neutral prepared point data
        ↓
@@ -98,12 +98,14 @@ packages/adapter/core/copc/range/
 packages/adapter/core/copc/backend/
 ```
 
-현재 두 production 선택지가 있습니다.
+현재 선택지는 다음과 같습니다.
 
 - `rust` 기본 Rust/WASM backend
-- `copc-js` 명시적으로 선택하는 JavaScript 호환 backend
+- 애플리케이션이 주입하는 사용자 정의 `CopcBackend`
 
-두 backend가 외부 renderer에 서로 다른 데이터 계약을 노출하지 않도록 project-owned 타입 경계를 유지하는 것이 중요합니다.
+`copc` 기반 구현은 공개 패키지에 포함되지 않는 테스트 전용 비교 기준으로만 유지합니다.
+
+backend마다 외부 renderer에 서로 다른 데이터 계약을 노출하지 않도록 project-owned 타입 경계를 유지하는 것이 중요합니다.
 
 ## 5. Rust core / WASM
 
