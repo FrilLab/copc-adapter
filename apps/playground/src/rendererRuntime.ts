@@ -457,8 +457,8 @@ export async function createPlaygroundRuntime(
           }
         : {}),
     });
-    viewer.scene.globe.baseColor = Cesium.Color.fromCssColorString("#172635");
-    viewer.scene.backgroundColor = Cesium.Color.fromCssColorString("#08111d");
+    viewer.scene.globe.baseColor = Cesium.Color.fromCssColorString("#242424");
+    viewer.scene.backgroundColor = Cesium.Color.fromCssColorString("#141414");
     viewer.camera.setView({
       destination: Cesium.Cartesian3.fromDegrees(-12, 24, 19_000_000),
     });
@@ -671,7 +671,7 @@ export async function createPlaygroundRuntime(
   ]);
   if (!options.isCurrent()) return undefined;
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color("#08111d");
+  scene.background = new THREE.Color("#141414");
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(

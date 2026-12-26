@@ -8,6 +8,10 @@ export type WorkbenchTabPanel = {
 
 export type WorkbenchRightTabs = {
   select(tab: WorkbenchTab): void;
+  setTabLabels(
+    labels: Partial<Record<WorkbenchTab, string>>,
+    tabListLabel?: string,
+  ): void;
   destroy(): void;
 };
 
@@ -101,6 +105,13 @@ export function mountWorkbenchRightTabs(options: {
 
   return {
     select,
+    setTabLabels(labels, tabListLabel): void {
+      if (tabListLabel) tabList.setAttribute("aria-label", tabListLabel);
+      for (const name of TAB_ORDER) {
+        const nextLabel = labels[name];
+        if (nextLabel) buttons.get(name)!.textContent = nextLabel;
+      }
+    },
     destroy(): void {
       tabList.removeEventListener("click", onClick);
       tabList.removeEventListener("keydown", onKeyDown);
@@ -117,6 +128,8 @@ export type WorkbenchLayoutOptions = {
   readonly viewport: HTMLElement;
   readonly rightPanel: HTMLElement;
   readonly status: HTMLElement;
+  readonly headerStart?: HTMLElement;
+  readonly headerEnd?: readonly HTMLElement[];
   readonly leftLabel?: string;
   readonly rightLabel?: string;
   readonly provenanceId?: string;
@@ -137,6 +150,13 @@ export type WorkbenchLayoutOptions = {
 
 export type WorkbenchLayoutController = {
   setExpanded(panel: "left" | "right", expanded: boolean): void;
+  setLabels(labels: {
+    readonly leftLabel?: string;
+    readonly rightLabel?: string;
+    readonly leftToggleLabel?: string;
+    readonly rightToggleLabel?: string;
+    readonly formatToggle?: (action: "collapse" | "expand", panelLabel: string) => string;
+  }): void;
   destroy(): void;
 };
 
@@ -169,7 +189,17 @@ export function mountWorkbenchLayout(
   if (options.provenanceId) provenance.id = options.provenanceId;
   provenance.textContent = options.provenance;
   provenance.setAttribute("aria-label", "Installed adapter package source");
-  header.append(provenance);
+  if (options.headerStart || options.headerEnd?.length) {
+    const startGroup = document.createElement("div");
+    startGroup.className = "workbench-header-start";
+    if (options.headerStart) startGroup.append(options.headerStart);
+    const endGroup = document.createElement("div");
+    endGroup.className = "workbench-header-end";
+    endGroup.append(provenance, ...(options.headerEnd ?? []));
+    header.append(startGroup, endGroup);
+  } else {
+    header.append(provenance);
+  }
 
   const grid = document.createElement("main");
   grid.className = "workbench-three-column";
@@ -215,6 +245,11 @@ export function mountWorkbenchLayout(
     right: () => setExpanded("right", !expanded.right),
   };
 
+  let formatToggle: (action: "collapse" | "expand", panelLabel: string) => string = (
+    action,
+    panelLabel,
+  ) => `${action === "collapse" ? "Collapse" : "Expand"} ${panelLabel.toLowerCase()} panel`;
+
   const sync = (panel: "left" | "right"): void => {
     const isExpanded = expanded[panel];
     const shell = shells[panel];
@@ -222,10 +257,10 @@ export function mountWorkbenchLayout(
     panels[panel].hidden = !isExpanded;
     shell.dataset.expanded = String(isExpanded);
     grid.dataset[panel + "Expanded"] = String(isExpanded);
-    const action = isExpanded ? "Collapse" : "Expand";
+    const toggleText = formatToggle(isExpanded ? "collapse" : "expand", toggleLabels[panel]);
     toggle.setAttribute("aria-expanded", String(isExpanded));
-    toggle.setAttribute("aria-label", `${action} ${toggleLabels[panel].toLowerCase()} panel`);
-    toggle.title = `${action} ${toggleLabels[panel].toLowerCase()} panel`;
+    toggle.setAttribute("aria-label", toggleText);
+    toggle.title = toggleText;
     const icon = toggle.querySelector<HTMLElement>("[aria-hidden='true']");
     if (icon) {
       icon.textContent = panel === "left"
@@ -249,7 +284,7 @@ export function mountWorkbenchLayout(
     if (panel === "right") {
       grid.style.setProperty(
         "--workbench-right-tablet-row-track",
-        isExpanded ? "minmax(0, 1fr)" : "2.5rem",
+        isExpanded ? "minmax(0, 34%)" : "2.5rem",
       );
     }
     (panel === "left" ? options.onLeftExpandedChange : options.onRightExpandedChange)?.(isExpanded);
@@ -278,6 +313,21 @@ export function mountWorkbenchLayout(
 
   return {
     setExpanded,
+    setLabels(next): void {
+      if (next.leftLabel) {
+        labels.left = next.leftLabel;
+        options.leftPanel.setAttribute("aria-label", next.leftLabel);
+      }
+      if (next.rightLabel) {
+        labels.right = next.rightLabel;
+        options.rightPanel.setAttribute("aria-label", next.rightLabel);
+      }
+      if (next.leftToggleLabel) toggleLabels.left = next.leftToggleLabel;
+      if (next.rightToggleLabel) toggleLabels.right = next.rightToggleLabel;
+      if (next.formatToggle) formatToggle = next.formatToggle;
+      sync("left");
+      sync("right");
+    },
     destroy(): void {
       leftToggle.removeEventListener("click", listeners.left);
       rightToggle.removeEventListener("click", listeners.right);

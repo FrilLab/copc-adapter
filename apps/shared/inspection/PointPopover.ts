@@ -16,6 +16,12 @@ export type PointPopover = {
   ): void;
   updatePosition(position?: PointScreenPosition): void;
   setVerticalReferenceContext(context: PointVerticalReferenceContext | undefined): void;
+  setLabels(labels: {
+    readonly ariaLabel?: string;
+    readonly title?: string;
+    readonly closeAria?: string;
+    readonly moreDetails?: string;
+  }): void;
   clear(): void;
   destroy(): void;
 };
@@ -203,6 +209,12 @@ export function mountPointPopover(host: HTMLElement): PointPopover {
     updatePosition(position): void {
       screenPosition = position;
       positionOverlay();
+    },
+    setLabels(labels): void {
+      if (labels.ariaLabel) popover.setAttribute("aria-label", labels.ariaLabel);
+      if (labels.title) title.textContent = labels.title;
+      if (labels.closeAria) close.setAttribute("aria-label", labels.closeAria);
+      if (labels.moreDetails) detailsSummary.textContent = labels.moreDetails;
     },
     clear,
     destroy(): void {

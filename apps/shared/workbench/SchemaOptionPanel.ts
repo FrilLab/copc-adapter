@@ -15,7 +15,24 @@ import type {
   SchemaOption,
   SchemaSection,
 } from "../schema/types.ts";
+import {
+  EN_MESSAGES,
+  formatMessage,
+  type MessageKey,
+} from "../i18n/index.ts";
 import { mountSegmentedControl, type UiSegmentOption } from "../ui-controls.ts";
+
+export type WorkbenchMessageTranslator = (
+  key: MessageKey,
+  params?: Readonly<Record<string, string | number>>,
+) => string;
+
+export function defaultWorkbenchTranslate(
+  key: MessageKey,
+  params?: Readonly<Record<string, string | number>>,
+): string {
+  return formatMessage(EN_MESSAGES[key], params);
+}
 
 export type SchemaSpecialControlOptions = {
   readonly option: SchemaOption;
@@ -23,6 +40,7 @@ export type SchemaSpecialControlOptions = {
   readonly context: CapabilityContext;
   readonly onChange: (value: unknown) => void;
   readonly hostValidators?: SchemaHostValidators;
+  readonly t?: WorkbenchMessageTranslator;
   /**
    * Host-owned pointer interaction. This state is deliberately outside the
    * serializable Adapter option value and is available only to the Cesium
@@ -43,8 +61,21 @@ export type SchemaSpecialControl = {
   setValue?(value: unknown): void;
   updateContext?(context: CapabilityContext): void;
   refreshAvailability?(): void;
+  refreshLocale?(): void;
   setChoices?(choices: readonly { readonly value: string; readonly label: string }[]): void;
   destroy?(): void;
+};
+
+export type SchemaOptionTranslator = {
+  readonly t?: WorkbenchMessageTranslator;
+  readonly section?: (section: SchemaSection, fallback: string) => string;
+  readonly optionLabel?: (option: SchemaOption, fallback: string) => string;
+  readonly optionDescription?: (option: SchemaOption, fallback: string) => string;
+  readonly sliderLabel?: (option: SchemaOption, fallback: string) => string;
+  readonly choiceLabel?: (optionId: string, choiceValue: string, fallback: string) => string;
+  readonly helpLabel?: () => string;
+  readonly booleanLabels?: () => readonly [string, string];
+  readonly verticalGridSummary?: () => string;
 };
 
 export type SchemaOptionPanelOptions = {
@@ -59,6 +90,7 @@ export type SchemaOptionPanelOptions = {
   readonly sections?: readonly SchemaSection[];
   readonly sectionLabels?: Partial<Record<SchemaSection, string>>;
   readonly openSections?: readonly SchemaSection[];
+  readonly translator?: SchemaOptionTranslator;
   readonly renderSpecialControl?: (
     options: SchemaSpecialControlOptions,
   ) => SchemaSpecialControl | undefined;
@@ -78,6 +110,7 @@ export type SchemaOptionPanel = {
     readonly context?: Partial<Omit<CapabilityContext, "values">>;
   }): void;
   setChoices(optionId: string, choices: readonly UiSegmentOption<string>[]): void;
+  refreshLocale(): void;
   getValidationErrors(): readonly string[];
   destroy(): void;
 };
@@ -92,6 +125,7 @@ type MountedOption = {
   readonly availability?: HTMLElement;
   readonly setValue: (value: unknown) => void;
   readonly setChoices?: (choices: readonly UiSegmentOption<string>[]) => void;
+  readonly updateLocale?: () => void;
   readonly clearListeners: () => void;
 };
 
@@ -179,14 +213,21 @@ function element<K extends keyof HTMLElementTagNameMap>(
   return result;
 }
 
-function helpDisclosure(text: string): HTMLDetailsElement {
+function helpDisclosure(
+  text: string,
+  helpLabel = "Help",
+): {
+  readonly element: HTMLDetailsElement;
+  readonly summary: HTMLElement;
+  readonly content: HTMLParagraphElement;
+} {
   const disclosure = element("details", "schema-option__description");
   const summary = element("summary");
-  summary.textContent = "Help";
+  summary.textContent = helpLabel;
   const content = element("p", "schema-option__description-text");
   content.textContent = text;
   disclosure.append(summary, content);
-  return disclosure;
+  return { element: disclosure, summary, content };
 }
 
 function optionInputId(option: SchemaOption): string {
@@ -215,18 +256,45 @@ function mountGenericOption(
   onInvalidEdit: (errors: readonly string[]) => void,
   hostValidators: SchemaHostValidators | undefined,
   schema: readonly SchemaOption[],
+  translator?: SchemaOptionTranslator,
 ): MountedOption {
+  const translateLabel = (): string =>
+    translator?.optionLabel?.(option, option.label) ?? option.label;
+  const translateDesc = (): string =>
+    translator?.optionDescription?.(option, option.description) ?? option.description;
+  const translateHelp = (): string =>
+    translator?.helpLabel?.() ?? "Help";
+  const translateChoices = (
+    items: readonly UiSegmentOption<string>[],
+  ): UiSegmentOption<string>[] =>
+    items.map(({ value: itemValue, label: itemLabel, disabled, title }) => ({
+      value: itemValue,
+      label: translator?.choiceLabel?.(option.id, itemValue, itemLabel) ?? itemLabel,
+      ...(disabled === undefined ? {} : { disabled }),
+      ...(title === undefined ? {} : { title }),
+    }));
+  const booleanChoices = (): UiSegmentOption<string>[] => {
+    const [onLabel, offLabel] = translator?.booleanLabels?.() ?? ["On", "Off"];
+    return [
+      { value: "true", label: onLabel },
+      { value: "false", label: offLabel },
+    ];
+  };
+
   const wrapper = element("div", "schema-option");
   wrapper.dataset.optionId = option.id;
   if (option.presentation?.containerId) wrapper.id = option.presentation.containerId;
   const label = element("label", "ui-field");
   label.htmlFor = optionInputId(option);
-  label.append(document.createTextNode(option.label));
-  const description = helpDisclosure(option.description);
+  const labelTextNode = document.createTextNode(translateLabel());
+  label.append(labelTextNode);
+  const description = helpDisclosure(translateDesc(), translateHelp());
   const error = element("span", "schema-option__error");
   error.setAttribute("role", "status");
   error.hidden = true;
   const listeners: Array<() => void> = [];
+  let sliderLabelEl: HTMLLabelElement | undefined;
+  let sliderInputEl: HTMLInputElement | undefined;
 
   const report = (next: unknown): void => {
     const context = getContext();
@@ -267,19 +335,10 @@ function mountGenericOption(
   if (option.presentation?.widget === "segmented") {
     const group = element("div", "schema-option__segmented");
     group.id = option.presentation.controlId ?? "";
-    wrapper.append(label, group, description, error);
-    const declaredChoices = option.valueType === "boolean"
-      ? [
-          { value: "true", label: "On" },
-          { value: "false", label: "Off" },
-        ]
-      : choices;
-    const optionChoices = declaredChoices.map(({ value, label, disabled, title }) => ({
-      value,
-      label,
-      ...(disabled === undefined ? {} : { disabled }),
-      ...(title === undefined ? {} : { title }),
-    }));
+    wrapper.append(label, group, description.element, error);
+    const optionChoices = option.valueType === "boolean"
+      ? booleanChoices()
+      : translateChoices(choices);
     segmented = mountSegmentedControl(group, {
       label: option.presentation.ariaLabel ?? option.label,
       value: option.valueType === "boolean"
@@ -295,27 +354,31 @@ function mountGenericOption(
       else if (typeof next === "string") segmented?.setValue(next);
     };
     setChoices = (next) => {
-      if (option.valueType === "boolean") return;
-      segmented?.setOptions(next);
+      if (option.valueType === "boolean") {
+        segmented?.setOptions(booleanChoices());
+        return;
+      }
+      segmented?.setOptions(translateChoices(next));
     };
   } else if (option.control === "select" || option.control === "renderer" || option.control === "cesium-renderer") {
     const select = element("select");
     select.id = optionInputId(option);
     select.setAttribute("aria-label", option.presentation?.ariaLabel ?? option.label);
-    select.title = option.description;
-    for (const choice of choices) select.add(new Option(choice.label, choice.value));
+    select.title = translateDesc();
+    for (const choice of translateChoices(choices)) select.add(new Option(choice.label, choice.value));
     const onSelect = (): void => report(select.value);
     select.addEventListener("change", onSelect);
     listeners.push(() => select.removeEventListener("change", onSelect));
     input = select;
-    wrapper.append(label, select, description, error);
+    wrapper.append(label, select, description.element, error);
     setValue = (next) => {
       select.value = typeof next === "string" ? next : "";
     };
     setChoices = (next) => {
       const previous = select.value;
-      select.replaceChildren(...next.map(({ value: itemValue, label: itemLabel }) => new Option(itemLabel, itemValue)));
-      select.value = next.some(({ value: itemValue }) => itemValue === previous)
+      const localized = translateChoices(next);
+      select.replaceChildren(...localized.map(({ value: itemValue, label: itemLabel }) => new Option(itemLabel, itemValue)));
+      select.value = localized.some(({ value: itemValue }) => itemValue === previous)
         ? previous
         : "";
     };
@@ -326,7 +389,7 @@ function mountGenericOption(
     numberInput.inputMode = option.valueType === "integer" ? "numeric" : "decimal";
     numberInput.step = option.valueType === "integer" ? "1" : "any";
     numberInput.setAttribute("aria-label", option.presentation?.ariaLabel ?? option.label);
-    numberInput.title = option.description;
+    numberInput.title = translateDesc();
     const rules = option.validation.kind === "number" ? option.validation : undefined;
     if (rules?.minimum !== undefined) numberInput.min = String(rules.minimum + (rules.minimumExclusive ? Number.EPSILON : 0));
     if (rules?.maximum !== undefined) numberInput.max = String(rules.maximum - (rules.maximumExclusive ? Number.EPSILON : 0));
@@ -354,10 +417,15 @@ function mountGenericOption(
       slider.min = String(option.presentation.slider.minimum);
       slider.max = String(option.presentation.slider.maximum);
       slider.step = String(option.presentation.slider.step);
-      slider.setAttribute("aria-label", option.presentation.slider.label);
+      const translatedSliderLabel =
+        translator?.sliderLabel?.(option, option.presentation.slider.label) ??
+        option.presentation.slider.label;
+      slider.setAttribute("aria-label", translatedSliderLabel);
       const sliderLabel = element("label", "schema-option__slider-label");
       sliderLabel.htmlFor = slider.id;
-      sliderLabel.textContent = option.presentation.slider.label;
+      sliderLabel.textContent = translatedSliderLabel;
+      sliderLabelEl = sliderLabel;
+      sliderInputEl = slider;
       const sliderWrap = element("div", "schema-option__slider-wrap");
       sliderWrap.append(sliderLabel, slider);
       wrapper.append(sliderWrap);
@@ -382,20 +450,20 @@ function mountGenericOption(
         if (document.activeElement !== numberInput) numberInput.value = numericDisplayValue(option, next);
       };
     }
-    wrapper.append(description, error);
+    wrapper.append(description.element, error);
   } else if (option.control === "toggle") {
     const checkbox = element("input");
     checkbox.id = optionInputId(option);
     checkbox.type = "checkbox";
     checkbox.setAttribute("aria-label", option.presentation?.ariaLabel ?? option.label);
-    checkbox.title = option.description;
+    checkbox.title = translateDesc();
     const onToggle = (): void => report(checkbox.checked);
     checkbox.addEventListener("change", onToggle);
     listeners.push(() => checkbox.removeEventListener("change", onToggle));
     input = checkbox;
     label.classList.add("ui-field--inline");
     label.prepend(checkbox);
-    wrapper.append(label, description, error);
+    wrapper.append(label, description.element, error);
     setValue = (next) => { checkbox.checked = next === true; };
   } else if (option.control === "attribute-selection") {
     const textInput = element("input");
@@ -403,7 +471,7 @@ function mountGenericOption(
     textInput.type = "text";
     textInput.placeholder = "dimension_a, dimension_b or *";
     textInput.setAttribute("aria-label", option.label);
-    textInput.title = option.description;
+    textInput.title = translateDesc();
     const onInput = (): void => {
       const raw = textInput.value.trim();
       report(raw === "" ? undefined : raw === "*" ? "*" : raw.split(/[\s,]+/u));
@@ -411,7 +479,7 @@ function mountGenericOption(
     textInput.addEventListener("change", onInput);
     listeners.push(() => textInput.removeEventListener("change", onInput));
     input = textInput;
-    wrapper.append(label, textInput, description, error);
+    wrapper.append(label, textInput, description.element, error);
     setValue = (next) => {
       textInput.value = Array.isArray(next) ? next.join(", ") : typeof next === "string" ? next : "";
     };
@@ -432,6 +500,22 @@ function mountGenericOption(
     ...(specialized ? { specialized } : {}),
     setValue: setValue ?? (() => undefined),
     ...(setChoices ? { setChoices } : {}),
+    updateLocale: () => {
+      labelTextNode.nodeValue = translateLabel();
+      description.summary.textContent = translateHelp();
+      description.content.textContent = translateDesc();
+      if (input) input.title = translateDesc();
+      if (sliderLabelEl && sliderInputEl && option.presentation?.slider) {
+        const nextSliderLabel =
+          translator?.sliderLabel?.(option, option.presentation.slider.label) ??
+          option.presentation.slider.label;
+        sliderLabelEl.textContent = nextSliderLabel;
+        sliderInputEl.setAttribute("aria-label", nextSliderLabel);
+      }
+      if (option.presentation?.widget === "segmented" && option.valueType === "boolean") {
+        segmented?.setOptions(booleanChoices());
+      }
+    },
     clearListeners: () => {
       listeners.forEach((remove) => remove());
       segmented?.destroy();
@@ -447,7 +531,13 @@ export function mountSchemaOptionPanel(options: SchemaOptionPanelOptions): Schem
   const excludedOptionIds = new Set(options.excludeOptionIds ?? []);
   const openSections = new Set(options.openSections ?? ["source", "renderer", "backend", "style"]);
   const sections = new Map<SchemaSection, HTMLDetailsElement>();
+  const sectionSummaries = new Map<SchemaSection, HTMLElement>();
   const mounted = new Map<string, MountedOption>();
+  const translator = options.translator;
+  const resolveSectionLabel = (section: SchemaSection): string => {
+    const fallback = options.sectionLabels?.[section] ?? SECTION_LABELS[section];
+    return translator?.section?.(section, fallback) ?? fallback;
+  };
   const invalidEditErrors = new Map<string, readonly string[]>();
   const actionButtons: Array<{ action: SchemaActionDefinition; button: HTMLButtonElement }> = [];
   const actionControls: Array<{
@@ -479,7 +569,8 @@ export function mountSchemaOptionPanel(options: SchemaOptionPanelOptions): Schem
       section.dataset.section = option.section;
       section.open = openSections.has(option.section);
       const summary = element("summary");
-      summary.textContent = options.sectionLabels?.[option.section] ?? SECTION_LABELS[option.section];
+      summary.textContent = resolveSectionLabel(option.section);
+      sectionSummaries.set(option.section, summary);
       section.append(summary);
       sections.set(option.section, section);
     }
@@ -511,6 +602,7 @@ export function mountSchemaOptionPanel(options: SchemaOptionPanelOptions): Schem
         (errors) => recordInvalidEdit(option.id, errors),
         options.hostValidators,
         schema,
+        translator,
       );
     } catch (error) {
       if (!options.renderSpecialControl) throw error;
@@ -521,6 +613,7 @@ export function mountSchemaOptionPanel(options: SchemaOptionPanelOptions): Schem
           ? values[option.id]
           : resolveOptionDefault(option.id, context.manifest, new Set(), schema, values),
         context: controlContext,
+        ...(translator?.t ? { t: translator.t } : {}),
         onChange: (value) => {
           const localErrors = validateOptionValue(option, value, options.hostValidators, context);
           const valuesWithChange = { ...context.values, [option.id]: value };
@@ -549,18 +642,23 @@ export function mountSchemaOptionPanel(options: SchemaOptionPanelOptions): Schem
       specializedControl = specialized;
       const wrapper = element("div", "schema-option");
       wrapper.dataset.optionId = option.id;
-      const description = helpDisclosure(option.description);
+      const description = helpDisclosure(
+        translator?.optionDescription?.(option, option.description) ?? option.description,
+        translator?.helpLabel?.() ?? "Help",
+      );
       const errorText = element("span", "schema-option__error");
       errorText.hidden = true;
       errorText.setAttribute("role", "status");
+      let verticalGridSummaryEl: HTMLElement | undefined;
       if (option.id === "coordinates.verticalTransform") {
         const advanced = element("details", "schema-option__advanced-resource");
         const summary = element("summary");
-        summary.textContent = "Advanced · validated vertical grid";
+        summary.textContent = translator?.verticalGridSummary?.() ?? "Advanced · validated vertical grid";
+        verticalGridSummaryEl = summary;
         advanced.append(summary, specialized.element);
-        wrapper.append(advanced, description, errorText);
+        wrapper.append(advanced, description.element, errorText);
       } else {
-        wrapper.append(specialized.element, description, errorText);
+        wrapper.append(specialized.element, description.element, errorText);
       }
       const availability = option.rendererUnavailableMessage
         ? element("span", "schema-option__availability")
@@ -578,6 +676,16 @@ export function mountSchemaOptionPanel(options: SchemaOptionPanelOptions): Schem
         ...(availability ? { availability } : {}),
         setValue: (value) => specialized.setValue?.(value),
         ...(specialized.setChoices ? { setChoices: specialized.setChoices } : {}),
+        updateLocale: () => {
+          description.summary.textContent = translator?.helpLabel?.() ?? "Help";
+          description.content.textContent =
+            translator?.optionDescription?.(option, option.description) ?? option.description;
+          if (verticalGridSummaryEl) {
+            verticalGridSummaryEl.textContent =
+              translator?.verticalGridSummary?.() ?? "Advanced · validated vertical grid";
+          }
+          specialized.refreshLocale?.();
+        },
         clearListeners: () => specialized.destroy?.(),
       };
     }
@@ -594,7 +702,8 @@ export function mountSchemaOptionPanel(options: SchemaOptionPanelOptions): Schem
       section.dataset.section = action.section;
       section.open = openSections.has(action.section);
       const summary = element("summary");
-      summary.textContent = options.sectionLabels?.[action.section] ?? SECTION_LABELS[action.section];
+      summary.textContent = resolveSectionLabel(action.section);
+      sectionSummaries.set(action.section, summary);
       section.append(summary);
       sections.set(action.section, section);
     }
@@ -707,6 +816,15 @@ export function mountSchemaOptionPanel(options: SchemaOptionPanelOptions): Schem
     },
     setChoices(optionId, choices) {
       choiceOverrides.set(optionId, choices);
+      refresh();
+    },
+    refreshLocale() {
+      for (const [section, summary] of sectionSummaries) {
+        summary.textContent = resolveSectionLabel(section);
+      }
+      for (const control of mounted.values()) {
+        control.updateLocale?.();
+      }
       refresh();
     },
     getValidationErrors() {

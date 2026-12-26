@@ -110,9 +110,17 @@ import {
   parseClassificationCodes,
   validatePlaygroundConfig,
 } from "./playgroundConfig";
-import { mountQuickStartGuide } from "./QuickStartGuide.ts";
+import { createThemeController, type ResolvedTheme } from "../../shared/theme.ts";
+import {
+  createLocaleController,
+  LOCALE_LABELS,
+  SUPPORTED_LOCALES,
+  type Locale,
+} from "../../shared/i18n/index.ts";
 import "./style.css";
 import "../../shared/workbench/workbench.css";
+
+const i18n = createLocaleController();
 
 const verticalGridResources = createNgaEgm2008ResourceRegistry(
   loadNgaEgm2008Grid,
@@ -233,163 +241,163 @@ const PLAYGROUND_DATA_SECTIONS = [
 
 app.innerHTML = `
   <div class="playground-shell">
-    <header class="topbar">
-      <a class="brand" href="${import.meta.env.BASE_URL}" aria-label="COPC Adapter Playground home">
-        <span class="brand-mark" aria-hidden="true">C</span>
-        <span class="brand-copy"><strong>COPC Adapter</strong><small>PLAYGROUND</small></span>
-      </a>
-      <span class="topbar-center"><span class="live-dot" aria-hidden="true"></span> Browser point cloud demo</span>
-      <a class="docs-link" href="https://frillab.github.io/copc-adapter/">Documentation <span aria-hidden="true">↗</span></a>
-    </header>
-
     <main class="workbench" aria-label="COPC Adapter Playground">
       <aside class="side-panel source-panel" id="source-panel" aria-labelledby="source-heading">
-        <div class="panel-heading"><div><span class="eyebrow">SOURCE</span><h1 id="source-heading">Load a point cloud</h1></div></div>
-        <p class="panel-intro">Stream a public COPC dataset, provide a browser-readable URL, or drop a local file anywhere on this page.</p>
-        <label class="ui-field" for="remote-source">Source
+        <div class="source-section-header">
+          <h1 id="source-heading">Source</h1>
+        </div>
+        <label class="ui-field" for="remote-source"><span id="remote-source-label">Dataset</span>
           <select id="remote-source">
             <option value="autzen">Autzen Stadium · Oregon</option>
             <option value="chicago">Chicago Downtown</option>
             <option value="custom">Custom URL</option>
           </select>
         </label>
-        <label class="ui-field" for="custom-url">COPC URL
-          <input id="custom-url" type="url" placeholder="https://host.example/area.copc.laz" autocomplete="url" spellcheck="false" aria-describedby="url-help">
-        </label>
-        <p class="field-help" id="url-help">The host must allow browser CORS and HTTP Range requests. The URL is requested directly.</p>
-        <div class="source-actions">
-          <button id="probe-source" type="button">Probe source</button>
-          <button class="source-load" id="load-remote" type="button" disabled>Load source</button>
+        <div class="custom-url-group" id="custom-url-group" hidden>
+          <label class="ui-field" for="custom-url"><span id="custom-url-label">COPC URL</span>
+            <input id="custom-url" type="url" placeholder="https://host.example/area.copc.laz" autocomplete="url" spellcheck="false" aria-describedby="url-help">
+          </label>
+          <p class="field-help" id="url-help">Requires browser CORS and HTTP Range support. Requested directly.</p>
         </div>
-        <p class="source-probe ui-status" id="source-probe" role="status" aria-live="polite">Choose a source to check browser access, HTTP Range, and COPC metadata.</p>
-        <dl class="source-probe-details" id="source-probe-details" aria-label="Source probe details" hidden>
-          <div><dt>Reachable</dt><dd id="probe-reachable">Unknown</dd></div>
-          <div><dt>HTTP status</dt><dd id="probe-http-status">Unavailable</dd></div>
-          <div><dt>Range response status</dt><dd id="probe-partial-status">Unavailable</dd></div>
-          <div><dt>CORS readable</dt><dd id="probe-cors">Unknown</dd></div>
-          <div><dt>HTTP Range</dt><dd id="probe-range">Unknown</dd></div>
-          <div><dt>COPC</dt><dd id="probe-copc">Unknown</dd></div>
-          <div><dt>Point format</dt><dd id="probe-point-format">Unavailable</dd></div>
-          <div><dt>Resource size</dt><dd id="probe-resource-size">Unavailable</dd></div>
-          <div><dt>Validation</dt><dd id="probe-validation">Unavailable</dd></div>
-        </dl>
-        <p class="source-probe-warning" id="source-probe-warning" role="status" aria-live="polite" hidden></p>
-        <details class="source-help ui-disclosure">
-          <summary>About supported sources</summary>
-          <p>HTTP sources must support byte ranges and browser CORS. Local files stay in this browser. Ordinary LAS/LAZ files without COPC hierarchy are unsupported.</p>
-        </details>
-        <div class="source-separator"><span>or open a local file</span></div>
+        <div class="source-actions">
+          <button class="ui-btn ui-btn--primary source-load" id="load-remote" type="button">Load source</button>
+          <button class="ui-btn" id="probe-source" type="button" title="Inspect HTTP status, CORS, Range support, and COPC metadata without loading">Probe source</button>
+        </div>
+        <p class="source-inline-feedback ui-status" id="source-inline-feedback" data-status="unknown" role="status" aria-live="polite">Ready to stream directly in your browser.</p>
         <label class="file-picker" for="copc-file">
-          <span class="source-symbol" aria-hidden="true">＋</span>
-          <strong>Choose a COPC file</strong>
-          <span>Choose or drop one .copc.laz, .copc, or .laz file. It stays in this browser.</span>
+          <span class="source-symbol" aria-hidden="true">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+          </span>
+          <span class="file-picker__copy">
+            <strong id="local-file-title">Open local COPC file</strong>
+            <span id="local-file-subtitle">Choose or drop .copc.laz anywhere — stays local</span>
+          </span>
           <input id="copc-file" type="file" accept=".copc.laz,.laz,.copc,application/octet-stream">
         </label>
+        <details class="source-help ui-disclosure">
+          <summary id="source-about-summary">About supported sources</summary>
+          <p id="source-about-body">HTTP sources must support byte ranges and browser CORS. Local files stay in this browser. Ordinary LAS/LAZ files without COPC hierarchy are unsupported.</p>
+        </details>
         <p class="source-status ui-status" id="source-status" data-status="unknown" role="status" aria-live="polite">Waiting for a source</p>
+        <p class="source-probe ui-status" id="source-probe" role="status" aria-live="polite">Load a source directly, or run Probe source to inspect HTTP Range and COPC metadata first.</p>
+        <dl class="source-probe-details" id="source-probe-details" aria-label="Source probe details" hidden>
+          <div><dt data-i18n="probe.field.reachable">Reachable</dt><dd id="probe-reachable">Unknown</dd></div>
+          <div><dt data-i18n="probe.field.httpStatus">HTTP status</dt><dd id="probe-http-status">Unavailable</dd></div>
+          <div><dt data-i18n="probe.field.partialStatus">Range response status</dt><dd id="probe-partial-status">Unavailable</dd></div>
+          <div><dt data-i18n="probe.field.cors">CORS readable</dt><dd id="probe-cors">Unknown</dd></div>
+          <div><dt data-i18n="probe.field.range">HTTP Range</dt><dd id="probe-range">Unknown</dd></div>
+          <div><dt data-i18n="probe.field.copc">COPC</dt><dd id="probe-copc">Unknown</dd></div>
+          <div><dt data-i18n="probe.field.pointFormat">Point format</dt><dd id="probe-point-format">Unavailable</dd></div>
+          <div><dt data-i18n="probe.field.resourceSize">Resource size</dt><dd id="probe-resource-size">Unavailable</dd></div>
+          <div><dt data-i18n="probe.field.validation">Validation</dt><dd id="probe-validation">Unavailable</dd></div>
+        </dl>
+        <p class="source-probe-warning" id="source-probe-warning" role="status" aria-live="polite" hidden></p>
         <section class="metadata-summary" id="metadata-summary" aria-label="Loaded dataset metadata" hidden>
-          <h2>Loaded dataset</h2>
+          <h2 id="metadata-heading">Loaded dataset</h2>
           <dl>
-            <div><dt>Total points</dt><dd id="metadata-point-count">Not available</dd></div>
-            <div><dt>Point format</dt><dd id="metadata-point-format">Not available</dd></div>
-            <div><dt>Bounds</dt><dd id="metadata-bounds">Not available</dd></div>
-            <div><dt>CRS metadata</dt><dd id="metadata-crs">Not available</dd></div>
-            <div><dt>CRS units</dt><dd id="metadata-crs-units">Not available</dd></div>
-            <div><dt>CRS diagnostic</dt><dd id="metadata-crs-diagnostic">Not available</dd></div>
-            <div><dt>Active backend</dt><dd id="metadata-backend">Not available</dd></div>
-            <div><dt>Active renderer</dt><dd id="metadata-renderer">Not available</dd></div>
+            <div><dt data-i18n="metadata.pointCount">Total points</dt><dd id="metadata-point-count">Not available</dd></div>
+            <div><dt data-i18n="metadata.pointFormat">Point format</dt><dd id="metadata-point-format">Not available</dd></div>
+            <div><dt data-i18n="metadata.bounds">Bounds</dt><dd id="metadata-bounds">Not available</dd></div>
+            <div><dt data-i18n="metadata.crs">CRS metadata</dt><dd id="metadata-crs">Not available</dd></div>
+            <div><dt data-i18n="metadata.crsUnits">CRS units</dt><dd id="metadata-crs-units">Not available</dd></div>
+            <div><dt data-i18n="metadata.crsDiagnostic">CRS diagnostic</dt><dd id="metadata-crs-diagnostic">Not available</dd></div>
+            <div><dt data-i18n="metadata.backend">Active backend</dt><dd id="metadata-backend">Not available</dd></div>
+            <div><dt data-i18n="metadata.renderer">Active renderer</dt><dd id="metadata-renderer">Not available</dd></div>
           </dl>
         </section>
       </aside>
 
       <section class="viewer-column" id="viewer-column" aria-labelledby="viewer-heading">
         <div class="viewer-toolbar">
-          <div class="viewer-title"><span class="eyebrow">VIEWPORT</span><h2 id="viewer-heading">Cesium</h2></div>
-          <div class="camera-controls"><span class="control-label">Camera</span><div id="camera-control"></div></div>
+          <div class="viewer-title"><h2 id="viewer-heading">Cesium</h2><span class="viewer-subtitle" id="viewer-subtitle">Viewport</span></div>
+          <div class="camera-controls"><span class="control-label" id="camera-label">Camera</span><div id="camera-control"></div></div>
         </div>
         <div class="viewer-frame" id="viewer-frame">
           <div id="cesium-container" role="region" aria-label="Interactive Cesium point cloud viewport"></div>
           <div class="focus-guide" id="focus-guide" hidden><button class="focus-guide-handle" id="focus-guide-handle" type="button" aria-label="Move focus lens"><span aria-hidden="true"></span></button></div>
-          <div class="scene-overlay"><span class="scene-coordinate">POINT CLOUD · 3D</span></div>
+          <div class="scene-overlay"><span class="scene-coordinate">3D · COPC</span></div>
           <div class="stream-hud" id="stream-hud" aria-live="polite">
             <span class="hud-status"><i class="live-dot muted" id="hud-dot" aria-hidden="true"></i><span id="hud-state">Waiting</span></span>
-            <span><b id="hud-points">0</b> points</span>
-            <span><b id="hud-nodes">0</b> nodes</span>
+            <span><b id="hud-points">0</b> <span id="hud-points-unit">points</span></span>
+            <span><b id="hud-nodes">0</b> <span id="hud-nodes-unit">nodes</span></span>
           </div>
         </div>
-        <div class="viewer-footer"><p class="viewer-caption" id="viewer-caption">Select a source to start streaming.</p><span class="renderer-badge" id="renderer-badge">Cesium</span></div>
+        <div class="viewer-footer"><p class="viewer-caption" id="viewer-caption">Select a source and click Load source to start streaming.</p><span class="renderer-badge" id="renderer-badge">Cesium</span></div>
       </section>
 
       <aside class="side-panel config-panel" id="config-panel" aria-label="Point cloud controls">
         <div id="shared-schema-controls" class="schema-controls" aria-label="Adapter configuration options"></div>
-        <section class="config-section terrain-provider-settings" aria-labelledby="terrain-provider-heading">
-          <div class="section-heading"><div><span class="eyebrow">CESIUM</span><h2 id="terrain-provider-heading">Terrain provider</h2></div></div>
-          <label class="ui-field" for="terrain-provider-url">Quantized-mesh service root
+        <details class="schema-control-section terrain-provider-settings" open>
+          <summary id="terrain-provider-heading">Terrain provider</summary>
+          <label class="ui-field" for="terrain-provider-url" id="terrain-provider-url-label"><span>Quantized-mesh service root</span>
             <input id="terrain-provider-url" type="url" placeholder="https://host.example/terrain" autocomplete="off" spellcheck="false">
           </label>
-          <p class="control-hint">Cesium only. Apply changes to load this provider in the Playground-owned Viewer. Leave blank for ellipsoid-only mode. Terrain alignment is visual placement, not geoid accuracy.</p>
-        </section>
-        <p class="config-state" id="config-state" role="status" aria-live="polite">No layer is active. Settings apply when a source is loaded.</p>
-        <section class="config-section classification-controls" aria-labelledby="classification-heading">
-            <h3 id="classification-heading">Classification filter <span class="active-filter" id="classification-active">No filter</span></h3>
-            <label class="focus-checkbox" for="classification-include-enabled"><input id="classification-include-enabled" type="checkbox"> Use include list</label>
-            <label class="ui-field" for="classification-include">Include codes (0–255)
-              <input id="classification-include" type="text" inputmode="numeric" placeholder="e.g. 2, 6">
-            </label>
-            <label class="focus-checkbox" for="classification-exclude-enabled"><input id="classification-exclude-enabled" type="checkbox"> Use exclude list</label>
-            <label class="ui-field" for="classification-exclude">Exclude codes (0–255)
-              <input id="classification-exclude" type="text" inputmode="numeric" placeholder="e.g. 7, 18">
-            </label>
-            <label class="ui-field" for="classification-catalog">Standard LAS 1.4 catalog
-              <select id="classification-catalog"><option value="">Choose a standard class…</option></select>
-            </label>
-            <div class="classification-actions">
-              <button id="classification-add-include" type="button" disabled>Add class to include</button>
-              <button id="classification-add-exclude" type="button" disabled>Add class to exclude</button>
-            </div>
-            <p class="control-hint">Catalog names are standard LAS 1.4 classes, not verified values in the selected source. Numeric entry remains available for user-defined and other codes.</p>
-            <div class="classification-actions">
-              <button id="apply-classification" type="button" disabled>Apply filter</button>
-              <button id="clear-classification" type="button" disabled>Clear filter</button>
-            </div>
-            <p class="control-hint" id="classification-help">An empty include list hides all points. Classification styling is available only on an active Cesium layer.</p>
-            <p class="control-error" id="classification-error" role="status" aria-live="polite" hidden></p>
+          <p class="control-hint" id="terrain-provider-hint">Cesium only. Apply changes to load this provider in the Playground-owned Viewer. Leave blank for ellipsoid-only mode. Terrain alignment is visual placement, not geoid accuracy.</p>
+        </details>
+        <details class="schema-control-section classification-controls" open>
+          <summary id="classification-heading"><span id="classification-heading-text">Classification filter</span><span class="active-filter" id="classification-active">No filter</span></summary>
+          <label class="ui-field ui-field--inline focus-checkbox" for="classification-include-enabled"><input id="classification-include-enabled" type="checkbox"><span id="classification-include-enabled-text">Use include list</span></label>
+          <label class="ui-field" for="classification-include"><span id="classification-include-label">Include codes (0–255)</span>
+            <input id="classification-include" type="text" inputmode="numeric" placeholder="e.g. 2, 6">
+          </label>
+          <label class="ui-field ui-field--inline focus-checkbox" for="classification-exclude-enabled"><input id="classification-exclude-enabled" type="checkbox"><span id="classification-exclude-enabled-text">Use exclude list</span></label>
+          <label class="ui-field" for="classification-exclude"><span id="classification-exclude-label">Exclude codes (0–255)</span>
+            <input id="classification-exclude" type="text" inputmode="numeric" placeholder="e.g. 7, 18">
+          </label>
+          <label class="ui-field" for="classification-catalog"><span id="classification-catalog-label">Standard LAS 1.4 catalog</span>
+            <select id="classification-catalog"><option value="">Choose a standard class…</option></select>
+          </label>
+          <div class="classification-actions">
+            <button class="ui-btn ui-btn--sm" id="classification-add-include" type="button" disabled>Add to include</button>
+            <button class="ui-btn ui-btn--sm" id="classification-add-exclude" type="button" disabled>Add to exclude</button>
+          </div>
+          <p class="control-hint" id="classification-catalog-hint">Catalog names are standard LAS 1.4 classes, not verified values in the selected source. Numeric entry remains available for user-defined and other codes.</p>
+          <div class="classification-actions">
+            <button class="ui-btn ui-btn--sm" id="apply-classification" type="button" disabled>Apply filter</button>
+            <button class="ui-btn ui-btn--sm" id="clear-classification" type="button" disabled>Clear filter</button>
+          </div>
+          <p class="control-hint" id="classification-help">An empty include list hides all points. Classification styling is available only on an active Cesium layer.</p>
+          <p class="control-error" id="classification-error" role="status" aria-live="polite" hidden></p>
           <p class="control-error" id="style-error" role="status" aria-live="polite" hidden></p>
-        </section>
-        <section class="config-section focus-section" aria-labelledby="focus-heading">
-          <div class="section-heading"><div><span class="eyebrow">REFINE</span><h2 id="focus-heading">Focus Lens</h2></div></div>
-          <label class="ui-field" for="focus-mode">Focus mode
+        </details>
+        <details class="schema-control-section focus-section" open>
+          <summary id="focus-heading">Focus Lens</summary>
+          <label class="ui-field" for="focus-mode"><span id="focus-mode-label">Focus mode</span>
             <select id="focus-mode">
               <option value="auto-center">Auto center</option>
               <option value="center-boost">Center boost</option>
               <option value="pinned">Pinned</option>
             </select>
           </label>
-          <p class="control-hint">Algorithm changes apply by reloading the layer. Focus changes update the active layer.</p>
-          <label class="focus-checkbox" for="focus-enabled"><input id="focus-enabled" type="checkbox"> Focus enabled</label>
-          <label class="focus-checkbox" for="focus-follow-cursor"><input id="focus-follow-cursor" type="checkbox"> Follow Cursor</label>
+          <p class="control-hint" id="focus-algorithm-hint">Algorithm changes apply by reloading the layer. Focus changes update the active layer.</p>
+          <label class="ui-field ui-field--inline focus-checkbox" for="focus-enabled"><input id="focus-enabled" type="checkbox"><span id="focus-enabled-text">Focus enabled</span></label>
+          <label class="ui-field ui-field--inline focus-checkbox" for="focus-follow-cursor"><input id="focus-follow-cursor" type="checkbox"><span id="focus-follow-cursor-text">Follow Cursor</span></label>
           <div class="focus-position-controls" id="focus-position-controls">
-            <label for="focus-x">X (0–1) <input id="focus-x" type="number" min="0" max="1" step="0.01" inputmode="decimal"></label>
-            <label for="focus-y">Y (0–1) <input id="focus-y" type="number" min="0" max="1" step="0.01" inputmode="decimal"></label>
-            <button id="focus-reset" type="button">Reset center</button>
+            <label class="ui-field" for="focus-x">X (0–1) <input id="focus-x" type="number" min="0" max="1" step="0.01" inputmode="decimal"></label>
+            <label class="ui-field" for="focus-y">Y (0–1) <input id="focus-y" type="number" min="0" max="1" step="0.01" inputmode="decimal"></label>
+            <button class="ui-btn ui-btn--sm" id="focus-reset" type="button">Reset center</button>
           </div>
           <div class="slider-control" id="focus-radius-control"></div>
           <div class="slider-control" id="focus-bias-control"></div>
-          <label class="focus-checkbox" for="focus-show-guide"><input id="focus-show-guide" type="checkbox"> Show guide</label>
+          <label class="ui-field ui-field--inline focus-checkbox" for="focus-show-guide"><input id="focus-show-guide" type="checkbox"><span id="focus-show-guide-text">Show guide</span></label>
           <p class="control-hint" id="focus-help">Focus prioritizes LoD refinement near this screen-space region; it does not crop the point cloud.</p>
           <p class="focus-config-warning" id="focus-config-warning" role="status" aria-live="polite" hidden></p>
-        </section>
-        <div class="config-actions">
-          <button class="source-load" id="apply-changes" type="button" disabled>Apply changes</button>
-          <button id="reset-defaults" type="button">Reset to defaults</button>
-        </div>
-        <p class="control-error" id="config-validation" role="status" aria-live="polite" hidden></p>
+        </details>
       </aside>
+      <div class="config-footer" id="config-footer">
+        <p class="config-state" id="config-state" data-dirty="false" role="status" aria-live="polite">No layer is active. Settings apply when a source is loaded.</p>
+        <p class="control-error" id="config-validation" role="status" aria-live="polite" hidden></p>
+        <div class="config-actions">
+          <button class="ui-btn ui-btn--primary source-load" id="apply-changes" type="button" disabled>Apply changes</button>
+          <button class="ui-btn" id="reset-defaults" type="button">Reset to defaults</button>
+        </div>
+      </div>
     </main>
 
     <section class="below-viewer" id="below-viewer" aria-label="Source and point details">
       <section class="diagnostics-card diagnostics-dashboard" aria-label="Runtime health">
         <div class="diagnostics-title-row">
-          <div><span class="eyebrow">LIVE</span><h2>Runtime health</h2></div>
+          <div><h2 id="diagnostics-health-heading">Runtime health</h2></div>
           <span class="summary-state" id="diagnostic-summary" aria-live="polite">Waiting for a source</span>
         </div>
         <p class="diagnostic-context" id="diagnostic-context">Load a source to see active configuration and measurements.</p>
@@ -397,7 +405,7 @@ app.innerHTML = `
       </section>
       <div id="generated-code-card-mount"></div>
     </section>
-    <footer class="statusbar"><span id="footer-status">Ready · No source loaded</span><span>Client-side · No upload</span></footer>
+    <footer class="statusbar"><span id="footer-status">Ready · No source loaded</span><span id="footer-privacy-note">Client-side · No upload</span></footer>
   </div>
 `;
 
@@ -428,8 +436,11 @@ const belowViewer = byId<HTMLElement>("below-viewer");
 const sourcePanel = byId<HTMLElement>("source-panel");
 const viewerColumn = byId<HTMLElement>("viewer-column");
 const configPanel = byId<HTMLElement>("config-panel");
+const configFooter = byId<HTMLElement>("config-footer");
 const workbenchLeft = document.createElement("aside");
 workbenchLeft.id = "workbench-controls";
+const workbenchLeftScroll = document.createElement("div");
+workbenchLeftScroll.className = "workbench-controls-scroll";
 const workbenchRight = document.createElement("aside");
 workbenchRight.id = "workbench-details";
 workbenchRight.setAttribute("aria-label", "Workbench details");
@@ -450,18 +461,19 @@ sourceTabPanel.append(
   byId("source-probe-warning"),
   byId("metadata-summary"),
 );
-workbenchLeft.append(sourcePanel, configPanel);
+workbenchLeftScroll.append(sourcePanel, configPanel);
+workbenchLeft.append(workbenchLeftScroll, configFooter);
 healthTabPanel.append(diagnosticCard);
 dataTabPanel.append(dataDiagnosticsCard);
 const healthDiagnostics = mountDiagnosticSections(
   diagnosticCard.querySelector<HTMLElement>("#diagnostic-health-content")!,
   PLAYGROUND_HEALTH_SECTIONS,
-  { sectionClassName: "diagnostic-details" },
+  { sectionClassName: "workbench-diagnostic-section diagnostic-details" },
 );
 const dataDiagnostics = mountDiagnosticSections(
   dataDiagnosticsCard,
   PLAYGROUND_DATA_SECTIONS,
-  { sectionClassName: "diagnostic-details" },
+  { sectionClassName: "workbench-diagnostic-section diagnostic-details" },
 );
 const rightTabs = mountWorkbenchRightTabs({
   target: workbenchRight,
@@ -472,26 +484,82 @@ const rightTabs = mountWorkbenchRightTabs({
     { tab: "data", label: "Data", panel: dataTabPanel },
   ],
 });
+
+const headerBrand = document.createElement("a");
+headerBrand.className = "brand";
+headerBrand.href = import.meta.env.BASE_URL;
+headerBrand.setAttribute("aria-label", "COPC Adapter Playground home");
+headerBrand.innerHTML = [
+  '<span class="brand-mark" aria-hidden="true">',
+  '  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" x2="12" y1="22" y2="12"/></svg>',
+  "</span>",
+  '<span class="brand-copy"><strong>COPC Adapter</strong><span class="brand-badge">Playground</span></span>',
+].join("");
+
+const docsLink = document.createElement("a");
+docsLink.className = "docs-link";
+docsLink.href = "https://frillab.github.io/copc-adapter/";
+docsLink.innerHTML =
+  '<span id="header-docs-text">Docs</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>';
+
+const localeSelect = document.createElement("select");
+localeSelect.id = "locale-select";
+localeSelect.className = "locale-select";
+localeSelect.setAttribute("aria-label", i18n.t("header.languageAria"));
+for (const code of SUPPORTED_LOCALES) {
+  localeSelect.add(new Option(LOCALE_LABELS[code], code));
+}
+localeSelect.value = i18n.getLocale();
+localeSelect.addEventListener("change", () => {
+  i18n.setLocale(localeSelect.value as Locale);
+});
+
+const SUN_ICON =
+  '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>';
+const MOON_ICON =
+  '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>';
+
+const themeToggle = document.createElement("button");
+themeToggle.id = "theme-toggle";
+themeToggle.type = "button";
+themeToggle.className = "ui-btn ui-btn--ghost theme-toggle";
+const syncThemeToggle = (resolved: ResolvedTheme): void => {
+  const isDark = resolved === "dark";
+  themeToggle.innerHTML = isDark ? SUN_ICON : MOON_ICON;
+  const label = isDark ? i18n.t("header.themeToLight") : i18n.t("header.themeToDark");
+  themeToggle.setAttribute("aria-label", label);
+  themeToggle.title = label;
+};
+const themeController = createThemeController({
+  onChange: (resolved) => syncThemeToggle(resolved),
+});
+themeToggle.addEventListener("click", () => {
+  themeController.toggle();
+});
+
 const workbenchStatus = byId<HTMLElement>("footer-status").closest<HTMLElement>("footer")!;
 const workbenchLayout = mountWorkbenchLayout({
   root: playgroundShell,
+  headerStart: headerBrand,
+  headerEnd: [docsLink, localeSelect, themeToggle],
   provenance: `${__ADAPTER_SOURCE__} ${__ADAPTER_VERSION__} / Playground`,
   provenanceId: "package-source",
   leftPanel: workbenchLeft,
   viewport: viewerColumn,
   rightPanel: workbenchRight,
   status: workbenchStatus,
-  leftLabel: "Configuration",
-  rightLabel: "Workbench details",
+  leftLabel: i18n.t("workbench.leftLabel"),
+  rightLabel: i18n.t("workbench.rightLabel"),
 });
 oldWorkbench.remove();
 belowViewer.remove();
-const quickStartGuide = mountQuickStartGuide(sourcePanel);
 
 const viewport = byId<HTMLDivElement>("cesium-container");
 const sourceStatus = byId<HTMLElement>("source-status");
+const sourceInlineFeedback = byId<HTMLElement>("source-inline-feedback");
 const sourceProbe = byId<HTMLElement>("source-probe");
 const remoteSelect = byId<HTMLSelectElement>("remote-source");
+const customUrlGroup = byId<HTMLElement>("custom-url-group");
 const customUrlInput = byId<HTMLInputElement>("custom-url");
 const probeSourceButton = byId<HTMLButtonElement>("probe-source");
 const remoteLoadButton = byId<HTMLButtonElement>("load-remote");
@@ -562,6 +630,7 @@ let focusConfigSyncTimer: number | undefined;
 let sourceSelectionGeneration = 0;
 let probeGeneration = 0;
 let probeController: AbortController | undefined;
+let activeProbePending = false;
 let loadGeneration = 0;
 let activeLoadPending = false;
 let activeRuntimeOperationPending = false;
@@ -1121,30 +1190,47 @@ const safeErrorText = (error: unknown): string => {
   return message;
 };
 
+const setInlineSourceFeedback = (
+  text: string,
+  state: "unknown" | "loading" | "ready" | "error",
+): void => {
+  sourceInlineFeedback.textContent = text;
+  sourceInlineFeedback.dataset.status = state;
+};
+
 const setStatus = (
   text: string,
   state: "unknown" | "loading" | "ready" | "error",
 ): void => {
   sourceStatus.textContent = text;
   sourceStatus.dataset.status = state;
+  setInlineSourceFeedback(text, state);
   byId("diagnostic-status").textContent =
     state === "ready"
-      ? "Ready"
+      ? i18n.t("status.ready")
       : state === "loading"
-        ? "Loading"
+        ? i18n.t("status.loading")
         : state === "error"
-          ? "Error"
-          : "Waiting";
+          ? i18n.t("status.error")
+          : i18n.t("status.waiting");
   byId("diagnostic-summary").textContent = text;
-  statusFooter.textContent = `${state === "ready" ? "Ready" : state === "loading" ? "Loading" : state === "error" ? "Error" : "Ready"} · ${text}`;
+  const prefix =
+    state === "ready"
+      ? i18n.t("status.ready")
+      : state === "loading"
+        ? i18n.t("status.loading")
+        : state === "error"
+          ? i18n.t("status.error")
+          : i18n.t("status.ready");
+  statusFooter.textContent = `${prefix} · ${text}`;
   byId("hud-state").textContent =
     state === "ready"
-      ? "Streaming"
+      ? i18n.t("status.streaming")
       : state === "loading"
-        ? "Loading"
+        ? i18n.t("status.loading")
         : state === "error"
-          ? "Error"
-          : "Waiting";
+          ? i18n.t("status.error")
+          : i18n.t("status.waiting");
   byId("hud-dot").classList.toggle("muted", state !== "ready");
 };
 
@@ -1154,18 +1240,18 @@ const updateColorChoices = (pointFormat?: number): void => {
   const rgbSupported =
     formatKnown && knownRgbFormats.has(pointFormat & 0x3f);
   const choices: readonly UiSegmentOption<PlaygroundColorMode>[] = [
-    { value: "fixed", label: "Fixed" },
-    { value: "elevation", label: "Elevation" },
-    { value: "intensity", label: "Intensity" },
-    { value: "classification", label: "Classification" },
+    { value: "fixed", label: i18n.t("choice.colorMode.fixed") },
+    { value: "elevation", label: i18n.t("choice.colorMode.elevation") },
+    { value: "intensity", label: i18n.t("choice.colorMode.intensity") },
+    { value: "classification", label: i18n.t("choice.colorMode.classification") },
     {
       value: "rgb",
-      label: "RGB",
+      label: i18n.t("choice.colorMode.rgb"),
       disabled: formatKnown && !rgbSupported,
       title: rgbSupported
         ? undefined
         : formatKnown
-          ? "This dataset format does not advertise RGB channels."
+          ? i18n.t("choice.colorMode.rgbUnsupported")
           : undefined,
     },
   ];
@@ -1282,8 +1368,23 @@ schemaPanel = mountSchemaOptionPanel({
   values: playgroundOptionValues(pendingConfig),
   openSections: ["source", "renderer", "backend", "style", "coordinates"],
   sectionLabels: {
+    source: "HTTP Range",
     attributes: "Advanced · Attributes",
     cache: "Advanced · Cache",
+  },
+  translator: {
+    t: (key, params) => i18n.t(key, params),
+    section: (section, fallback) => i18n.tOptional(`section.${section}`) ?? fallback,
+    optionLabel: (option, fallback) => i18n.tOptional(`option.${option.id}.label`) ?? fallback,
+    optionDescription: (option, fallback) => i18n.tOptional(`option.${option.id}.desc`) ?? fallback,
+    sliderLabel: (option, fallback) => i18n.tOptional(`option.${option.id}.slider`) ?? fallback,
+    choiceLabel: (optionId, choiceValue, fallback) => {
+      const shortId = optionId.split(".").at(-1);
+      return (shortId ? i18n.tOptional(`choice.${shortId}.${choiceValue}`) : undefined) ?? fallback;
+    },
+    helpLabel: () => i18n.t("schema.help"),
+    booleanLabels: () => [i18n.t("schema.on"), i18n.t("schema.off")],
+    verticalGridSummary: () => i18n.t("schema.verticalGridSummary"),
   },
   excludeOptionIds: [
     "source.url",
@@ -1324,13 +1425,14 @@ schemaPanel = mountSchemaOptionPanel({
     const actionTarget = document.createElement("div");
     const control = mountTerrainAlignmentControl({
       target: actionTarget,
+      t: (key, params) => i18n.t(key, params),
       getState: () => ({
         contextKey: `${loadGeneration}:${appliedConfig?.renderer ?? pendingConfig.renderer}:${appliedConfig?.terrainUrl ?? pendingConfig.terrainUrl}`,
         renderer: activeRuntime?.renderer ?? pendingConfig.renderer,
         apiAvailable: NPM_0_8_0_CAPABILITIES.includes("cesium.terrain-alignment") &&
           activeRuntime?.renderer === "cesium" &&
           typeof activeRuntime.estimateTerrainHeightAlignment === "function",
-        apiUnavailableReason: "The Playground currently provides single-anchor Terrain estimates.",
+        apiUnavailableReason: i18n.t("terrain.align.apiUnavailable"),
         batchAvailable: false,
         providerAvailable: (import.meta.env.DEV && terrainAlignmentTestProvider) ||
           activeRuntime?.terrainProviderAvailable === true,
@@ -1338,8 +1440,8 @@ schemaPanel = mountSchemaOptionPanel({
           ? "Fixture Terrain provider · test controlled"
           : activeRuntime?.terrainSourceStatus ??
           (pendingConfig.terrainUrl.trim()
-            ? "Terrain source is not active yet. Apply changes to load it in the Cesium Viewer."
-            : "WGS84 ellipsoid only · no real Terrain elevations are available."),
+            ? i18n.t("terrain.align.providerPending")
+            : i18n.t("terrain.align.providerEllipsoid")),
         selectedPoint: import.meta.env.DEV && terrainAlignmentTestProvider
           ? terrainAlignmentTestPoint
           : activeRuntime?.renderer === "cesium"
@@ -1500,25 +1602,30 @@ function updateApplyState(): void {
   const hasPendingConstructorChanges =
     appliedConfig !== undefined &&
     hasConstructorChanges(pendingConfig, appliedConfig, verticalGridResources.hostValidators);
+  const hasPendingRuntime = hasPendingRuntimeChanges();
   applyChangesButton.disabled =
     !activeRuntimeReady ||
     appliedSource === undefined ||
-    (!hasPendingConstructorChanges && !hasPendingRuntimeChanges()) ||
+    (!hasPendingConstructorChanges && !hasPendingRuntime) ||
     errors.length > 0 ||
     activeLoadPending ||
     activeRuntimeOperationPending;
   byId<HTMLButtonElement>("reset-defaults").disabled = activeLoadPending;
+  configState.dataset.dirty = String(
+    activeRuntimeReady &&
+      appliedConfig !== undefined &&
+      (hasPendingConstructorChanges || hasPendingRuntime),
+  );
   if (!activeRuntimeReady || !appliedConfig) {
-    configState.textContent =
-      "No layer is active. Settings apply when a source is loaded.";
+    configState.textContent = i18n.t("config.state.noLayer");
   } else if (activeLoadPending) {
-    configState.textContent = "Applying settings; the active layer remains available until replacement succeeds.";
-  } else if (hasPendingRuntimeChanges()) {
-    configState.textContent = "Pending runtime style, opacity, or clipping settings apply to the active layer without reloading the source.";
+    configState.textContent = i18n.t("config.state.applying");
+  } else if (hasPendingRuntime) {
+    configState.textContent = i18n.t("config.state.pendingRuntime");
   } else if (hasPendingConstructorChanges) {
-    configState.textContent = "Pending settings differ from the active layer. Apply changes to replace the layer.";
+    configState.textContent = i18n.t("config.state.pendingConstructor");
   } else {
-    configState.textContent = "Active layer matches the applied settings.";
+    configState.textContent = i18n.t("config.state.clean");
   }
   updateClassificationControls();
   terrainAlignmentControl?.update();
@@ -1713,10 +1820,10 @@ function updateClassificationControls(): void {
       ]
         .filter(Boolean)
         .join(" · ")
-    : "No filter";
+    : i18n.t("classification.noFilter");
   byId("classification-help").textContent = activeCesium
-    ? "Cesium applies the filter to retained point buffers. An empty include list hides all points; clear removes the filter."
-    : "Classification filters require an active Cesium layer. Clear a Cesium filter before applying Three.js.";
+    ? i18n.t("classification.helpActive")
+    : i18n.t("classification.helpInactive");
 }
 
 function readClassificationForm(): IntegrationCodeConfig["classificationFilter"] {
@@ -1839,7 +1946,7 @@ function updateIntegrationExample(): void {
   if (!config || !activeRuntimeReady || appliedSource === undefined) {
     integrationCodePanel.setContent({
       code: "",
-      warnings: ["Load a source successfully before copying code for applied settings."],
+      warnings: [i18n.t("code.loadBeforeCopy")],
       source: appliedSource,
     });
     return;
@@ -2003,8 +2110,8 @@ function updateFocusControls(): void {
 
   const focusAvailable = focusRenderer === "cesium";
   byId<HTMLElement>("focus-help").textContent = focusAvailable
-    ? "Focus prioritizes LoD refinement near this screen-space region; it does not crop the point cloud."
-    : "Focus Lens controls require the Cesium renderer. The refinement algorithm applies to both renderers.";
+    ? i18n.t("focus.helpCesium")
+    : i18n.t("focus.helpThree");
   focusGuide.hidden =
     !focusAvailable ||
     !refinementConfig.showGuide ||
@@ -2279,7 +2386,8 @@ function syncRendererLabels(): void {
   updateIntegrationExample();
   updateFocusControls();
   if (activeRuntime)
-    viewerCaption.textContent = `${label} renders the selected COPC data in this browser.`;
+    viewerCaption.textContent = i18n.t("viewport.captionRendering", { renderer: label });
+  else viewerCaption.textContent = i18n.t("viewport.captionIdle");
 }
 syncRendererLabels();
 
@@ -2335,9 +2443,8 @@ const renderDiagnosticsDashboard = (
   const summary = byId<HTMLElement>("diagnostic-summary");
   const contextElement = byId<HTMLElement>("diagnostic-context");
   if (!context) {
-    contextElement.textContent =
-      "Load a source to see active configuration and measurements.";
-    summary.textContent = "Waiting for a source";
+    contextElement.textContent = i18n.t("diagnostics.contextIdle");
+    summary.textContent = i18n.t("status.waitingForSource");
     healthDiagnostics.update({});
     dataDiagnostics.update({});
     updatePointVerticalReferenceContext();
@@ -2570,32 +2677,32 @@ updateFocusControls();
 updateIntegrationExample();
 
 function describeProbeTruth(value: boolean | "unknown", positive: string, negative: string): string {
-  return value === true ? positive : value === false ? negative : "Unknown";
+  return value === true ? positive : value === false ? negative : i18n.t("probe.value.unknown");
 }
 
 function describeValidationLevel(value: string): string {
   return value === "strict"
-    ? "Strict response validation"
+    ? i18n.t("probe.value.strict")
     : value === "compatibility-limited"
-      ? "Compatibility-limited"
+      ? i18n.t("probe.value.compatibilityLimited")
       : value;
 }
 
 const showProbe = (result: CopcSourceProbeResult): void => {
   const warnings = safeErrorText(result.warnings.join(" "));
   probeDetails.hidden = false;
-  byId("probe-reachable").textContent = result.reachable ? "Yes" : "No";
-  byId("probe-http-status").textContent = result.status === undefined ? "Unavailable" : String(result.status);
-  byId("probe-partial-status").textContent = result.partialStatus === undefined ? "Unavailable" : String(result.partialStatus);
-  byId("probe-cors").textContent = describeProbeTruth(result.corsReadable, "Readable", "Not readable");
-  byId("probe-range").textContent = describeProbeTruth(result.rangeSupported, "Supported", "Unsupported");
-  byId("probe-copc").textContent = describeProbeTruth(result.copcDetected, "Detected", "Not detected");
-  byId("probe-point-format").textContent = result.pointFormat === undefined ? "Unavailable" : String(result.pointFormat & 0x3f);
-  byId("probe-resource-size").textContent = result.contentLength === undefined ? "Unavailable" : formatDiagnosticBytes(result.contentLength);
+  byId("probe-reachable").textContent = result.reachable ? i18n.t("probe.value.yes") : i18n.t("probe.value.no");
+  byId("probe-http-status").textContent = result.status === undefined ? i18n.t("probe.value.unavailable") : String(result.status);
+  byId("probe-partial-status").textContent = result.partialStatus === undefined ? i18n.t("probe.value.unavailable") : String(result.partialStatus);
+  byId("probe-cors").textContent = describeProbeTruth(result.corsReadable, i18n.t("probe.value.readable"), i18n.t("probe.value.notReadable"));
+  byId("probe-range").textContent = describeProbeTruth(result.rangeSupported, i18n.t("probe.value.supported"), i18n.t("probe.value.unsupported"));
+  byId("probe-copc").textContent = describeProbeTruth(result.copcDetected, i18n.t("probe.value.detected"), i18n.t("probe.value.notDetected"));
+  byId("probe-point-format").textContent = result.pointFormat === undefined ? i18n.t("probe.value.unavailable") : String(result.pointFormat & 0x3f);
+  byId("probe-resource-size").textContent = result.contentLength === undefined ? i18n.t("probe.value.unavailable") : formatDiagnosticBytes(result.contentLength);
   byId("probe-validation").textContent = describeValidationLevel(result.validationLevel);
   probeWarning.textContent = warnings;
   probeWarning.hidden = warnings.length === 0;
-  sourceProbe.textContent = "Probe complete. Review the checks below before loading this source.";
+  sourceProbe.textContent = i18n.t("probe.complete");
 };
 
 function probeFailureReason(result: CopcSourceProbeResult): string | undefined {
@@ -2750,7 +2857,13 @@ function updateRemoteLoadState(): void {
     currentProbeResult !== undefined &&
     currentProbeSourceUrl === selected.url &&
     currentProbeGeneration === sourceSelectionGeneration;
-  remoteLoadButton.disabled = activeLoadPending || invalidConfiguration || !hasMatchingProbe || !!(hasMatchingProbe && probeFailureReason(currentProbeResult!));
+  const knownIncompatible = hasMatchingProbe && Boolean(probeFailureReason(currentProbeResult!));
+  remoteLoadButton.disabled =
+    activeLoadPending ||
+    activeProbePending ||
+    invalidConfiguration ||
+    selected === undefined ||
+    knownIncompatible;
 }
 
 const loadSource = async (
@@ -2794,7 +2907,7 @@ const loadSource = async (
   activeLoadPending = true;
   updateRemoteLoadState();
   updateApplyState();
-  setStatus(`Loading ${sourceName}…`, "loading");
+  setStatus(i18n.t("status.loadingName", { name: sourceName }), "loading");
   let candidate: PlaygroundRuntime | undefined;
   let candidateDisposed = false;
   const disposeLocalCandidate = (): void => {
@@ -2980,8 +3093,10 @@ const loadSource = async (
     syncPendingControls();
     updateApplyState();
     syncRendererLabels();
-    setStatus(`Loaded ${sourceName}`, "ready");
-    viewerCaption.textContent = `${loadConfig.renderer === "cesium" ? "Cesium" : "Three.js"} streams visible COPC nodes as the camera moves.`;
+    setStatus(i18n.t("status.loaded", { name: sourceName }), "ready");
+    viewerCaption.textContent = i18n.t("viewport.captionStreaming", {
+      renderer: loadConfig.renderer === "cesium" ? "Cesium" : "Three.js",
+    });
     refreshSnapshot();
     if (shouldAutoZoom && candidate.renderer === "cesium" && candidate.zoomTo) {
       void candidate.zoomTo().catch((error: unknown) => {
@@ -3022,37 +3137,44 @@ function resetProbeState(message: string): void {
   probeDetails.hidden = true;
   probeWarning.hidden = true;
   probeWarning.textContent = "";
-  remoteLoadButton.disabled = true;
   sourceProbe.textContent = message;
+  updateRemoteLoadState();
 }
 
-function invalidateSourceSelection(message = "Source changed. Probe it before loading."): number {
+function invalidateSourceSelection(message = i18n.t("probe.changed")): number {
   sourceSelectionGeneration += 1;
   probeGeneration += 1;
   probeController?.abort();
   probeController = undefined;
+  activeProbePending = false;
   loadGeneration += 1;
   releasePendingRuntime();
   activeLoadPending = false;
   probeSourceButton.disabled = false;
   resetProbeState(message);
-  if (activeRuntimeReady) setStatus(`Loaded ${activeSourceName}`, "ready");
-  else setStatus("Waiting for a source", "unknown");
+  if (activeRuntimeReady) setStatus(i18n.t("status.loaded", { name: activeSourceName }), "ready");
+  else setStatus(i18n.t("status.waitingForSource"), "unknown");
   updateApplyState();
   return sourceSelectionGeneration;
 }
 
+const syncCustomUrlVisibility = (): void => {
+  const isCustom = remoteSelect.value === "custom";
+  customUrlInput.disabled = !isCustom;
+  customUrlGroup.hidden = !isCustom;
+};
+
 remoteSelect.addEventListener("change", () => {
+  syncCustomUrlVisibility();
   invalidateSourceSelection();
-  customUrlInput.disabled = remoteSelect.value !== "custom";
   removeSharedSourceParam();
 });
-customUrlInput.disabled = remoteSelect.value !== "custom";
+syncCustomUrlVisibility();
 if (shareSourceFromUrl) {
   remoteSelect.value = "custom";
-  customUrlInput.disabled = false;
+  syncCustomUrlVisibility();
   customUrlInput.value = shareSourceFromUrl;
-  resetProbeState("A safe source URL was restored. Probe it before loading.");
+  resetProbeState("A safe source URL was restored. Click Load source or Probe source.");
 }
 customUrlInput.addEventListener("input", () => {
   if (remoteSelect.value === "custom") {
@@ -3064,82 +3186,125 @@ terrainProviderUrlInput.addEventListener("input", () => {
   updatePendingConfig({ terrainUrl: terrainProviderUrlInput.value.trim() });
 });
 
-probeSourceButton.addEventListener("click", async () => {
-  const selected = selectedRemoteSource();
-  if (!selected) {
-    resetProbeState("Enter a valid absolute HTTP or HTTPS URL.");
-    return;
-  }
+async function runRemoteProbe(
+  selected: { url: string; name: string },
+  options: { readonly forLoad?: boolean } = {},
+): Promise<CopcSourceProbeResult | undefined> {
   const selection = sourceSelectionGeneration;
   const request = ++probeGeneration;
   probeController?.abort();
   const controller = new AbortController();
   probeController = controller;
+  activeProbePending = true;
   currentProbeResult = undefined;
   currentProbeSourceUrl = undefined;
   currentProbeGeneration = undefined;
-  remoteLoadButton.disabled = true;
   probeSourceButton.disabled = true;
-  sourceProbe.textContent = "Checking browser access, HTTP Range, and COPC metadata…";
+  updateRemoteLoadState();
+  sourceProbe.textContent = i18n.t("probe.checking");
+  setInlineSourceFeedback(
+    options.forLoad
+      ? i18n.t("probe.checkingNamed", { name: selected.name })
+      : i18n.t("probe.checkingShort"),
+    "loading",
+  );
   probeDetails.hidden = true;
   probeWarning.hidden = true;
   try {
     const { probeCopcSource } = await import("@frillab/copc-adapter/cesium");
     const result = await probeCopcSource(selected.url, { signal: controller.signal });
-    if (selection !== sourceSelectionGeneration || request !== probeGeneration) return;
+    if (selection !== sourceSelectionGeneration || request !== probeGeneration) return undefined;
     currentProbeResult = result;
     currentProbeSourceUrl = selected.url;
     currentProbeGeneration = selection;
     showProbe(result);
     const failure = probeFailureReason(result);
-    if (failure) sourceProbe.textContent = `Probe found an incompatible source. ${failure}`;
-    else if (!result.reachable) {
+    if (failure) {
+      sourceProbe.textContent = `Probe found an incompatible source. ${failure}`;
+      setInlineSourceFeedback(failure, "error");
+      if (!activeRuntimeReady) setStatus(`Could not load ${selected.name}: ${failure}`, "error");
+    } else if (!result.reachable) {
       sourceProbe.textContent = "The browser exposed no HTTP response, so compatibility is unknown. This may be a CORS, network, or host access issue. Retry Probe, or choose Load for an explicit attempt using the package's normal response validation.";
+      if (!options.forLoad) {
+        setInlineSourceFeedback("Probe checks are unknown; Load source will make an explicit attempt.", "unknown");
+      }
     } else if (result.corsReadable !== true || result.rangeSupported !== true || result.copcDetected !== true) {
       sourceProbe.textContent = "Probe completed with unknown checks. Review the warnings; Load remains an explicit attempt and may still fail.";
+      if (!options.forLoad) {
+        setInlineSourceFeedback("Probe completed with warnings; review details in Source tab.", "unknown");
+      }
+    } else if (!options.forLoad) {
+      setInlineSourceFeedback(i18n.t("probe.passedReady"), "ready");
     }
-    updateRemoteLoadState();
-    if (!failure && !activeRuntimeReady) {
+    if (!failure && !options.forLoad && !activeRuntimeReady) {
       setStatus(
         result.reachable && result.corsReadable === true && result.rangeSupported === true && result.copcDetected === true
-          ? "Source probe is ready to load."
-          : "Probe checks are unknown; loading is an explicit attempt.",
+          ? i18n.t("probe.readyToLoad")
+          : i18n.t("probe.unknownAttempt"),
         "unknown",
       );
     }
+    return result;
   } catch (error) {
-    if (selection !== sourceSelectionGeneration || request !== probeGeneration) return;
+    if (selection !== sourceSelectionGeneration || request !== probeGeneration) return undefined;
     const message = safeErrorText(error);
     resetProbeState(`The browser could not complete the probe. CORS or a network error may hide the cause. Check the URL and host policy, then retry. Details: ${message}`);
+    setInlineSourceFeedback(`Probe failed: ${message}`, "error");
     if (!activeRuntimeReady) setStatus("Probe failed; no source was loaded.", "error");
+    return undefined;
   } finally {
     if (probeController === controller) {
       probeController = undefined;
+      activeProbePending = false;
       probeSourceButton.disabled = false;
+      updateRemoteLoadState();
     }
   }
+}
+
+probeSourceButton.addEventListener("click", async () => {
+  const selected = selectedRemoteSource();
+  if (!selected) {
+    resetProbeState(i18n.t("probe.invalidUrl"));
+    setInlineSourceFeedback(i18n.t("probe.invalidUrl"), "error");
+    return;
+  }
+  await runRemoteProbe(selected);
 });
 
-remoteLoadButton.addEventListener("click", () => {
+remoteLoadButton.addEventListener("click", async () => {
   const selected = selectedRemoteSource();
-  const probe = currentProbeResult;
-  if (!selected || !probe || currentProbeSourceUrl !== selected.url || currentProbeGeneration !== sourceSelectionGeneration) {
-    sourceProbe.textContent = "This source has no current probe result. Probe it before loading.";
-    remoteLoadButton.disabled = true;
+  if (!selected) {
+    resetProbeState(i18n.t("probe.invalidUrl"));
+    setInlineSourceFeedback(i18n.t("probe.invalidUrl"), "error");
     return;
+  }
+  const selection = sourceSelectionGeneration;
+  const initiatedAt = performance.now();
+  let probe =
+    currentProbeResult !== undefined &&
+    currentProbeSourceUrl === selected.url &&
+    currentProbeGeneration === selection
+      ? currentProbeResult
+      : undefined;
+  if (!probe) {
+    probe = await runRemoteProbe(selected, { forLoad: true });
+    if (!probe || selection !== sourceSelectionGeneration) return;
   }
   const failure = probeFailureReason(probe);
   if (failure) {
     sourceProbe.textContent = `This source cannot be loaded from the probe result. ${failure}`;
-    remoteLoadButton.disabled = true;
+    setInlineSourceFeedback(failure, "error");
+    updateRemoteLoadState();
     return;
   }
   void loadSource(selected.url, selected.name, {
-    selectionGeneration: sourceSelectionGeneration,
+    selectionGeneration: selection,
     probeResult: probe,
-    initiatedAt: performance.now(),
+    initiatedAt,
   });
 });
+updateRemoteLoadState();
 
 const rejectLocalFile = (message: string): void => {
   invalidateSourceSelection("Local file selection was rejected.");
@@ -3163,6 +3328,208 @@ const copcFileDropTarget = mountCopcFileDropTarget({
   onFile: loadLocalFile,
   onError: rejectLocalFile,
 });
+
+function applyLocale(): void {
+  const locale = i18n.getLocale();
+  document.title = i18n.t("app.title");
+  localeSelect.value = locale;
+  localeSelect.setAttribute("aria-label", i18n.t("header.languageAria"));
+  headerBrand.setAttribute("aria-label", i18n.t("app.brandHomeAria"));
+  const badgeEl = headerBrand.querySelector<HTMLElement>(".brand-badge");
+  if (badgeEl) badgeEl.textContent = i18n.t("app.badge");
+  const docsTextEl = docsLink.querySelector<HTMLElement>("#header-docs-text");
+  if (docsTextEl) docsTextEl.textContent = i18n.t("header.docs");
+  docsLink.href =
+    locale === "ko"
+      ? "https://frillab.github.io/copc-adapter/ko/"
+      : "https://frillab.github.io/copc-adapter/";
+  syncThemeToggle(themeController.getResolvedTheme());
+
+  workbenchLayout.setLabels({
+    leftLabel: i18n.t("workbench.leftLabel"),
+    rightLabel: i18n.t("workbench.rightLabel"),
+    leftToggleLabel: i18n.t("workbench.leftLabel"),
+    rightToggleLabel: i18n.t("workbench.rightLabel"),
+    formatToggle: (action, panelLabel) =>
+      i18n.t(
+        action === "collapse"
+          ? "workbench.panel.collapse"
+          : "workbench.panel.expand",
+        {
+          panel: locale === "en" ? panelLabel.toLowerCase() : panelLabel,
+        },
+      ),
+  });
+  rightTabs.setTabLabels(
+    {
+      code: i18n.t("workbench.tab.code"),
+      source: i18n.t("workbench.tab.source"),
+      health: i18n.t("workbench.tab.health"),
+      data: i18n.t("workbench.tab.data"),
+    },
+    i18n.t("workbench.rightLabel"),
+  );
+
+  // Source panel
+  byId("source-heading").textContent = i18n.t("source.heading");
+  byId("remote-source-label").textContent = i18n.t("source.datasetLabel");
+  const datasetOptions = remoteSelect.options;
+  if (datasetOptions[0]) datasetOptions[0].textContent = i18n.t("source.dataset.autzen");
+  if (datasetOptions[1]) datasetOptions[1].textContent = i18n.t("source.dataset.chicago");
+  if (datasetOptions[2]) datasetOptions[2].textContent = i18n.t("source.dataset.custom");
+  byId("custom-url-label").textContent = i18n.t("source.customUrlLabel");
+  byId("url-help").textContent = i18n.t("source.customUrlHelp");
+  remoteLoadButton.textContent = i18n.t("source.load");
+  probeSourceButton.textContent = i18n.t("source.probe");
+  probeSourceButton.title = i18n.t("source.probeTitle");
+  byId("local-file-title").textContent = i18n.t("source.localTitle");
+  byId("local-file-subtitle").textContent = i18n.t("source.localSubtitle");
+  byId("source-about-summary").textContent = i18n.t("source.aboutSummary");
+  byId("source-about-body").textContent = i18n.t("source.aboutBody");
+  probeDetails.setAttribute("aria-label", i18n.t("probe.detailsAria"));
+  byId("metadata-heading").textContent = i18n.t("metadata.heading");
+
+  for (const el of document.querySelectorAll<HTMLElement>("[data-i18n]")) {
+    const key = el.dataset.i18n;
+    const translated = key ? i18n.tOptional(key) : undefined;
+    if (translated !== undefined) el.textContent = translated;
+  }
+
+  // Viewport & Camera
+  byId("viewer-subtitle").textContent = i18n.t("viewport.subtitle");
+  byId("camera-label").textContent = i18n.t("viewport.camera");
+  cameraControl.setLabel(i18n.t("viewport.cameraViewAria"));
+  cameraControl.setOptions([
+    { value: "overview", label: i18n.t("viewport.camera.overview") },
+    { value: "near", label: i18n.t("viewport.camera.near") },
+    { value: "far", label: i18n.t("viewport.camera.far") },
+  ]);
+  byId("hud-points-unit").textContent = i18n.t("viewport.pointsUnit");
+  byId("hud-nodes-unit").textContent = i18n.t("viewport.nodesUnit");
+
+  // Terrain, Classification, Focus
+  byId("terrain-provider-heading").textContent = i18n.t("terrain.heading");
+  const terrainUrlLabelSpan = byId("terrain-provider-url-label").querySelector("span");
+  if (terrainUrlLabelSpan) terrainUrlLabelSpan.textContent = i18n.t("terrain.urlLabel");
+  byId("terrain-provider-hint").textContent = i18n.t("terrain.hint");
+
+  byId("classification-heading-text").textContent = i18n.t("classification.heading");
+  byId("classification-include-enabled-text").textContent = i18n.t("classification.useInclude");
+  byId("classification-include-label").textContent = i18n.t("classification.includeLabel");
+  byId("classification-exclude-enabled-text").textContent = i18n.t("classification.useExclude");
+  byId("classification-exclude-label").textContent = i18n.t("classification.excludeLabel");
+  byId("classification-catalog-label").textContent = i18n.t("classification.catalogLabel");
+  if (classificationCatalog.options[0]) {
+    classificationCatalog.options[0].textContent = i18n.t("classification.catalogPlaceholder");
+  }
+  classificationAddInclude.textContent = i18n.t("classification.addInclude");
+  classificationAddExclude.textContent = i18n.t("classification.addExclude");
+  byId("classification-catalog-hint").textContent = i18n.t("classification.catalogHint");
+  applyClassificationButton.textContent = i18n.t("classification.apply");
+  clearClassificationButton.textContent = i18n.t("classification.clear");
+
+  byId("focus-heading").textContent = i18n.t("focus.heading");
+  byId("focus-mode-label").textContent = i18n.t("focus.modeLabel");
+  if (focusModeSelect.options[0]) focusModeSelect.options[0].textContent = i18n.t("focus.mode.autoCenter");
+  if (focusModeSelect.options[1]) focusModeSelect.options[1].textContent = i18n.t("focus.mode.centerBoost");
+  if (focusModeSelect.options[2]) focusModeSelect.options[2].textContent = i18n.t("focus.mode.pinned");
+  byId("focus-algorithm-hint").textContent = i18n.t("focus.algorithmHint");
+  byId("focus-enabled-text").textContent = i18n.t("focus.enabled");
+  byId("focus-follow-cursor-text").textContent = i18n.t("focus.followCursor");
+  byId("focus-reset").textContent = i18n.t("focus.resetCenter");
+  byId("focus-show-guide-text").textContent = i18n.t("focus.showGuide");
+  focusRadiusSlider.setLabel(
+    i18n.t("focus.radiusLabel"),
+    (value) => i18n.t("focus.radiusValue", { value: formatUiNumber(value) }),
+  );
+  focusBiasSlider.setLabel(i18n.t("focus.biasLabel"));
+
+  // Footer actions & statusbar
+  applyChangesButton.textContent = i18n.t("config.apply");
+  byId("reset-defaults").textContent = i18n.t("config.reset");
+  byId("footer-privacy-note").textContent = i18n.t("status.clientSideNote");
+
+  // Shared schema panel, code panel, diagnostics, popover, drop overlay
+  schemaPanel?.refreshLocale();
+  terrainAlignmentControl?.update();
+  updateColorChoices(activePointFormat);
+  integrationCodePanel.setLabels({
+    heading: i18n.t("code.heading"),
+    intro: i18n.t("code.intro"),
+    detailAria: i18n.t("code.detailAria"),
+    minimal: i18n.t("code.minimal"),
+    explicit: i18n.t("code.explicit"),
+    terrainRecipe: i18n.t("code.terrainRecipe"),
+    copyCode: i18n.t("code.copyCode"),
+    copied: i18n.t("code.copied"),
+    copyFailed: i18n.t("code.copyFailed"),
+    includeExactSource: i18n.t("code.includeExactSource"),
+    installLabel: i18n.t("code.installLabel"),
+    copyInstall: i18n.t("code.copyInstall"),
+    includeShareSource: i18n.t("code.includeShareSource"),
+    copyShare: i18n.t("code.copyShare"),
+  });
+
+  byId("diagnostics-health-heading").textContent = i18n.t("diagnostics.healthHeading");
+  const diagnosticFields: Record<string, string> = {};
+  for (const section of [...PLAYGROUND_HEALTH_SECTIONS, ...PLAYGROUND_DATA_SECTIONS]) {
+    for (const field of section.fields) {
+      const translated = i18n.tOptional(`diagnostics.field.${field.key}`);
+      if (translated) diagnosticFields[field.key] = translated;
+    }
+  }
+  healthDiagnostics.setLabels({
+    sections: {
+      "playground-health-runtime": i18n.t("diagnostics.section.runtime"),
+      "playground-health-range": i18n.t("diagnostics.section.range"),
+      "playground-health-processing": i18n.t("diagnostics.section.processing"),
+      "playground-health-resources": i18n.t("diagnostics.section.resources"),
+      "playground-health-vertical-reference": i18n.t("diagnostics.section.verticalRef"),
+    },
+    fields: diagnosticFields,
+    unavailableLabel: i18n.t("metadata.notAvailable"),
+  });
+  dataDiagnostics.setLabels({
+    sections: {
+      "playground-data-hierarchy": i18n.t("diagnostics.section.hierarchy"),
+      "playground-data-refinement": i18n.t("diagnostics.section.refinement"),
+    },
+    fields: diagnosticFields,
+    unavailableLabel: i18n.t("metadata.notAvailable"),
+  });
+
+  pointPopover.setLabels({
+    ariaLabel: i18n.t("popover.ariaLabel"),
+    title: i18n.t("popover.title"),
+    closeAria: i18n.t("popover.closeAria"),
+    moreDetails: i18n.t("popover.moreDetails"),
+  });
+  copcFileDropTarget.setLabels({
+    ariaLabel: i18n.t("drop.ariaLabel"),
+    title: i18n.t("drop.title"),
+    detail: i18n.t("drop.detail"),
+  });
+
+  // Sync dynamic state displays
+  if (!activeRuntimeReady && !activeLoadPending && !activeProbePending) {
+    setStatus(i18n.t("status.waitingForSource"), "unknown");
+    setInlineSourceFeedback(i18n.t("source.readyHint"), "unknown");
+    if (!currentProbeResult && !shareSourceFromUrl) {
+      sourceProbe.textContent = i18n.t("probe.initial");
+    }
+  } else if (activeRuntimeReady && !activeLoadPending) {
+    setStatus(i18n.t("status.loaded", { name: activeSourceName }), "ready");
+  }
+  syncRendererLabels();
+  updateApplyState();
+  updateFocusControls();
+  updateClassificationControls();
+  updateIntegrationExample();
+  refreshSnapshot();
+}
+
+i18n.subscribe(() => applyLocale());
+applyLocale();
 
 applyChangesButton.addEventListener("click", () => {
   if (!appliedSource || !appliedConfig || validatePlaygroundConfig(pendingConfig, verticalGridResources.hostValidators).length > 0 || invalidNumericInputs.size > 0) return;
@@ -3221,7 +3588,8 @@ const destroyPlayground = (): void => {
   loadGeneration += 1;
   releasePendingRuntime();
   copcFileDropTarget.destroy();
-  quickStartGuide.destroy();
+  themeController.destroy();
+  i18n.destroy();
   destroyActiveRuntime();
   followCursorTracker.destroy();
   pointPopover.destroy();

@@ -4,9 +4,10 @@ import type {
   SchemaClassificationFilter,
   SchemaFocusLens,
 } from "../schema/types.ts";
-import type {
-  SchemaSpecialControl,
-  SchemaSpecialControlOptions,
+import {
+  defaultWorkbenchTranslate,
+  type SchemaSpecialControl,
+  type SchemaSpecialControlOptions,
 } from "./SchemaOptionPanel.ts";
 import { appendClassificationCode, LAS_1_4_CLASSIFICATION_CATALOG } from "./lasClassification.ts";
 import { createSelectedPointEcefBox } from "./clippingGeometry.ts";
@@ -276,6 +277,7 @@ function createFocusLensControl(
 function createOpacityControl(
   options: SchemaSpecialControlOptions,
 ): SchemaSpecialControl {
+  const t = options.t ?? defaultWorkbenchTranslate;
   const root = document.createElement("div");
   root.className = "schema-special-opacity";
   const useDefault = document.createElement("input");
@@ -285,7 +287,8 @@ function createOpacityControl(
   const defaultLabel = document.createElement("label");
   defaultLabel.className = "ui-field ui-field--inline";
   defaultLabel.htmlFor = useDefault.id;
-  defaultLabel.append(useDefault, document.createTextNode("Use renderer defaults"));
+  const defaultText = document.createTextNode(t("special.opacity.useDefault"));
+  defaultLabel.append(useDefault, defaultText);
   const range = document.createElement("input");
   range.type = "range";
   range.id = "schema-opacity-slider";
@@ -304,11 +307,13 @@ function createOpacityControl(
   const valueLabel = document.createElement("label");
   valueLabel.className = "ui-field";
   valueLabel.htmlFor = exact.id;
-  valueLabel.append(document.createTextNode("Opacity (0–1)"), exact);
+  const valueText = document.createTextNode(t("special.opacity.value"));
+  valueLabel.append(valueText, exact);
   const sliderLabel = document.createElement("label");
   sliderLabel.className = "ui-field";
   sliderLabel.htmlFor = range.id;
-  sliderLabel.append(document.createTextNode("Layer opacity"), range);
+  const sliderText = document.createTextNode(t("special.opacity.slider"));
+  sliderLabel.append(sliderText, range);
   root.append(defaultLabel, sliderLabel, valueLabel);
 
   let current = typeof options.value === "number" ? options.value : 1;
@@ -348,6 +353,11 @@ function createOpacityControl(
   return {
     element: root,
     setValue,
+    refreshLocale() {
+      defaultText.nodeValue = t("special.opacity.useDefault");
+      sliderText.nodeValue = t("special.opacity.slider");
+      valueText.nodeValue = t("special.opacity.value");
+    },
     destroy() {
       useDefault.removeEventListener("change", onDefaultChange);
       range.removeEventListener("input", onRangeInput);
@@ -397,6 +407,7 @@ function setPointInputs(
 function createClippingVolumeControl(
   options: SchemaSpecialControlOptions,
 ): SchemaSpecialControl {
+  const t = options.t ?? defaultWorkbenchTranslate;
   const root = document.createElement("div");
   root.className = "schema-special-clipping";
   const enabled = document.createElement("input");
@@ -405,19 +416,23 @@ function createClippingVolumeControl(
   const enabledLabel = document.createElement("label");
   enabledLabel.className = "ui-field ui-field--inline";
   enabledLabel.htmlFor = enabled.id;
-  enabledLabel.append(enabled, document.createTextNode("Enable clipping volume"));
+  const enabledText = document.createTextNode(t("special.clipping.enable"));
+  enabledLabel.append(enabled, enabledText);
   const coordinateHelp = document.createElement("p");
   coordinateHelp.className = "schema-special-clipping__coordinates";
-  coordinateHelp.textContent = "WGS 84 ECEF XYZ metres. Clipping affects rendered and picked points, not source loading.";
+  coordinateHelp.textContent = t("special.clipping.coordinates");
   const type = document.createElement("select");
   type.id = "schema-clipping-type";
   type.setAttribute("aria-label", "Clipping volume type");
-  type.add(new Option("Axis-aligned ECEF box", "box"));
-  type.add(new Option("Plane intersection", "planes"));
+  const boxOption = new Option(t("special.clipping.type.box"), "box");
+  const planesOption = new Option(t("special.clipping.type.planes"), "planes");
+  type.add(boxOption);
+  type.add(planesOption);
   const typeLabel = document.createElement("label");
   typeLabel.className = "ui-field";
   typeLabel.htmlFor = type.id;
-  typeLabel.append(document.createTextNode("Volume type"), type);
+  const typeText = document.createTextNode(t("special.clipping.typeLabel"));
+  typeLabel.append(typeText, type);
   const assist = document.createElement("div");
   assist.className = "schema-special-clipping__assist";
   const assistLabel = document.createElement("label");
@@ -428,29 +443,31 @@ function createClippingVolumeControl(
   assistRadius.step = "any";
   assistRadius.value = "10";
   assistRadius.setAttribute("aria-label", "Selected point clipping box half-width in metres");
-  assistLabel.append(document.createTextNode("Selected-point box half-width (m)"), assistRadius);
+  const assistLabelText = document.createTextNode(t("special.clipping.halfWidthLabel"));
+  assistLabel.append(assistLabelText, assistRadius);
   const centerOnPoint = document.createElement("button");
   centerOnPoint.type = "button";
   centerOnPoint.className = "schema-action";
-  centerOnPoint.textContent = "Center box on selected point";
+  centerOnPoint.textContent = t("special.clipping.centerOnPoint");
   const assistStatus = document.createElement("p");
   assistStatus.className = "schema-option__hint";
   assistStatus.setAttribute("role", "status");
-  assistStatus.textContent = "Select a point in the Cesium viewport to create a centred ECEF box.";
+  let assistHasCustomStatus = false;
+  assistStatus.textContent = t("special.clipping.assistIdle");
   assist.append(assistLabel, centerOnPoint, assistStatus);
   const advanced = document.createElement("details");
   advanced.className = "schema-special-clipping__advanced";
   const advancedSummary = document.createElement("summary");
-  advancedSummary.textContent = "Advanced · edit exact ECEF box or planes";
+  advancedSummary.textContent = t("special.clipping.advancedSummary");
   advanced.append(advancedSummary);
   const advancedHelp = document.createElement("p");
   advancedHelp.className = "schema-option__hint";
-  advancedHelp.textContent = "Enter Earth-centred coordinates in metres, not longitude/latitude or renderer-local coordinates.";
+  advancedHelp.textContent = t("special.clipping.advancedHelp");
   advanced.append(advancedHelp);
   const editor = document.createElement("fieldset");
   editor.id = "schema-clipping-editor";
   const legend = document.createElement("legend");
-  legend.textContent = "Volume coordinates · metres";
+  legend.textContent = t("special.clipping.volumeLegend");
   editor.append(legend);
   const boxEditor = document.createElement("div");
   boxEditor.dataset.clippingEditor = "box";
@@ -465,14 +482,14 @@ function createClippingVolumeControl(
   addPlane.type = "button";
   addPlane.id = "schema-clipping-add-plane";
   addPlane.className = "schema-action";
-  addPlane.textContent = "Add plane (up to 6)";
+  addPlane.textContent = t("special.clipping.addPlane");
   planesEditor.append(addPlane);
   editor.append(planesEditor);
   const clear = document.createElement("button");
   clear.type = "button";
   clear.id = "schema-clipping-clear";
   clear.className = "schema-action";
-  clear.textContent = "Clear clipping volume";
+  clear.textContent = t("special.clipping.clear");
   advanced.append(typeLabel, editor);
   root.append(enabledLabel, assist, coordinateHelp, advanced, clear);
 
@@ -558,6 +575,7 @@ function createClippingVolumeControl(
     emit();
   };
   const onCenterOnPoint = (): void => {
+    assistHasCustomStatus = true;
     const point = options.getSelectedPointEcef?.();
     const halfWidth = assistRadius.value.trim() === "" ? Number.NaN : Number(assistRadius.value);
     const box = createSelectedPointEcefBox(point, halfWidth);
@@ -617,6 +635,21 @@ function createClippingVolumeControl(
   return {
     element: root,
     setValue,
+    refreshLocale() {
+      enabledText.nodeValue = t("special.clipping.enable");
+      coordinateHelp.textContent = t("special.clipping.coordinates");
+      typeText.nodeValue = t("special.clipping.typeLabel");
+      boxOption.textContent = t("special.clipping.type.box");
+      planesOption.textContent = t("special.clipping.type.planes");
+      assistLabelText.nodeValue = t("special.clipping.halfWidthLabel");
+      centerOnPoint.textContent = t("special.clipping.centerOnPoint");
+      if (!assistHasCustomStatus) assistStatus.textContent = t("special.clipping.assistIdle");
+      advancedSummary.textContent = t("special.clipping.advancedSummary");
+      advancedHelp.textContent = t("special.clipping.advancedHelp");
+      legend.textContent = t("special.clipping.volumeLegend");
+      addPlane.textContent = t("special.clipping.addPlane");
+      clear.textContent = t("special.clipping.clear");
+    },
     destroy() {
       enabled.removeEventListener("change", onEnabledChange);
       type.removeEventListener("change", onTypeChange);
@@ -660,35 +693,52 @@ function withClassificationFilter(fields: string[], context: CapabilityContext):
 function createAttributeLoadingControl(
   options: SchemaSpecialControlOptions,
 ): SchemaSpecialControl {
+  const t = options.t ?? defaultWorkbenchTranslate;
+  const fieldLabel = (field: string): string => {
+    if (field === "position") return t("special.attributes.field.position");
+    if (field === "rgb") return t("special.attributes.field.rgb");
+    if (field === "intensity") return t("special.attributes.field.intensity");
+    if (field === "classification") return t("special.attributes.field.classification");
+    return STANDARD_FIELD_LABELS[field] ?? field;
+  };
+  let lastContext = options.context;
   const root = document.createElement("div");
   root.className = "schema-special-attribute-loading";
   const label = document.createElement("label");
   label.className = "ui-field";
   label.htmlFor = "schema-attribute-loading";
-  label.textContent = options.option.label;
+  label.textContent = t("option.attributes.attributeLoading.label");
   const select = document.createElement("select");
   select.id = "schema-attribute-loading";
   select.setAttribute("aria-label", options.option.label);
+  const optionElements: Array<{ value: string; fallback: string; el: HTMLOptionElement }> = [];
   for (const choice of options.option.choices ?? []) {
-    select.add(new Option(choice.label, choice.value));
+    const text =
+      choice.value === "all"
+        ? t("choice.attributeLoading.all")
+        : choice.value === "required"
+          ? t("choice.attributeLoading.required")
+          : choice.label;
+    const el = new Option(text, choice.value);
+    optionElements.push({ value: choice.value, fallback: choice.label, el });
+    select.add(el);
   }
   const details = document.createElement("p");
   details.className = "schema-option__hint";
   details.setAttribute("aria-live", "polite");
   const updateDetails = (context: CapabilityContext): void => {
+    lastContext = context;
     const styleFields = [...new Set(withClassificationFilter(initialStyleFields(context), context))];
     const selectedFields = selectedStrings(context.values?.["attributes.pointFields"]);
     const loadingMode = context.values?.["attributes.attributeLoading"] ?? select.value;
     const retainedFields = loadingMode === "all"
       ? ["position", "rgb", "intensity", "classification"]
       : [...new Set([...styleFields, ...selectedFields])];
-    const names = (fields: readonly string[]) => fields
-      .map((field) => STANDARD_FIELD_LABELS[field] ?? field)
-      .join(", ");
-    details.textContent =
-      "Pending style and filter fields: " + names(styleFields) +
-      ". Pick metadata can include: " + names(retainedFields) +
-      ". Fields unavailable in the source stay unavailable; Extra Bytes are separate.";
+    const names = (fields: readonly string[]) => fields.map(fieldLabel).join(", ");
+    details.textContent = t("special.attributes.details", {
+      styleFields: names(styleFields),
+      retainedFields: names(retainedFields),
+    });
   };
   const onChange = (): void => options.onChange(select.value);
   select.addEventListener("change", onChange);
@@ -703,6 +753,18 @@ function createAttributeLoadingControl(
     element: root,
     setValue,
     updateContext: updateDetails,
+    refreshLocale() {
+      label.textContent = t("option.attributes.attributeLoading.label");
+      for (const item of optionElements) {
+        item.el.textContent =
+          item.value === "all"
+            ? t("choice.attributeLoading.all")
+            : item.value === "required"
+              ? t("choice.attributeLoading.required")
+              : item.fallback;
+      }
+      updateDetails(lastContext);
+    },
     destroy() {
       select.removeEventListener("change", onChange);
       root.remove();
@@ -713,10 +775,18 @@ function createAttributeLoadingControl(
 function createPointFieldSelectionControl(
   options: SchemaSpecialControlOptions,
 ): SchemaSpecialControl {
+  const t = options.t ?? defaultWorkbenchTranslate;
+  const fieldLabel = (field: string): string => {
+    if (field === "position") return t("special.attributes.field.position");
+    if (field === "rgb") return t("special.attributes.field.rgb");
+    if (field === "intensity") return t("special.attributes.field.intensity");
+    if (field === "classification") return t("special.attributes.field.classification");
+    return STANDARD_FIELD_LABELS[field] ?? field;
+  };
   const root = document.createElement("fieldset");
   root.className = "schema-special-point-fields";
   const legend = document.createElement("legend");
-  legend.textContent = options.option.label;
+  legend.textContent = t("option.attributes.pointFields.label");
   root.append(legend);
   const allowed = options.option.validation.kind === "string-array"
     ? options.option.validation.values ?? []
@@ -729,9 +799,10 @@ function createPointFieldSelectionControl(
     input.value = field;
     input.id = "schema-point-field-" + field;
     label.htmlFor = input.id;
-    label.append(input, document.createTextNode(STANDARD_FIELD_LABELS[field] ?? field));
+    const text = document.createTextNode(fieldLabel(field));
+    label.append(input, text);
     root.append(label);
-    return { field, input };
+    return { field, input, text };
   });
   const onChange = (): void => {
     const selected = inputs.filter(({ input }) => input.checked).map(({ field }) => field);
@@ -746,6 +817,10 @@ function createPointFieldSelectionControl(
   return {
     element: root,
     setValue,
+    refreshLocale() {
+      legend.textContent = t("option.attributes.pointFields.label");
+      for (const item of inputs) item.text.nodeValue = fieldLabel(item.field);
+    },
     destroy() {
       for (const { input } of inputs) input.removeEventListener("change", onChange);
       root.remove();

@@ -5,9 +5,11 @@ import type {
   SchemaDimensionStyle,
   SchemaNumericDimensionMetadata,
 } from "../schema/types.ts";
-import type {
-  SchemaSpecialControl,
-  SchemaSpecialControlOptions,
+import {
+  defaultWorkbenchTranslate,
+  type SchemaSpecialControl,
+  type SchemaSpecialControlOptions,
+  type WorkbenchMessageTranslator,
 } from "./SchemaOptionPanel.ts";
 
 const DEFAULT_PALETTE: readonly SchemaDimensionColorStop[] = [
@@ -116,12 +118,13 @@ export function createPaletteRows(
   target: HTMLElement,
   palette: readonly SchemaDimensionColorStop[],
   onChange: (palette: readonly SchemaDimensionColorStop[]) => void,
+  t: WorkbenchMessageTranslator = defaultWorkbenchTranslate,
 ): void {
   target.replaceChildren();
   palette.forEach((stop, index) => {
     const row = element("div", "dimension-ramp-stop");
     const positionLabel = element("label", "ui-field");
-    positionLabel.textContent = `Stop ${index + 1} · position`;
+    positionLabel.textContent = t("special.palette.stopPosition", { index: index + 1 });
     const position = element("input");
     position.type = "number";
     position.min = "0";
@@ -135,7 +138,7 @@ export function createPaletteRows(
     positionLabel.append(position);
 
     const colorLabel = element("label", "ui-field");
-    colorLabel.textContent = `Stop ${index + 1} · HEX color`;
+    colorLabel.textContent = t("special.palette.stopColor", { index: index + 1 });
     const color = element("input");
     color.type = "color";
     color.value = colorToHex(stop.color);
@@ -143,7 +146,7 @@ export function createPaletteRows(
     colorLabel.append(color);
 
     const alphaLabel = element("label", "ui-field");
-    alphaLabel.textContent = `Stop ${index + 1} · alpha`;
+    alphaLabel.textContent = t("special.palette.stopAlpha", { index: index + 1 });
     const alpha = element("input");
     alpha.type = "number";
     alpha.min = "0";
@@ -155,7 +158,7 @@ export function createPaletteRows(
 
     const remove = element("button", "schema-action");
     remove.type = "button";
-    remove.textContent = "Remove";
+    remove.textContent = t("special.palette.remove");
     remove.disabled = index === 0 || index === palette.length - 1 || palette.length <= 2;
     remove.setAttribute("aria-label", `Remove palette stop ${index + 1}`);
     remove.addEventListener("click", () => {
