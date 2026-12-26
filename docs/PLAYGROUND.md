@@ -13,21 +13,28 @@ artifact under `playground/`; deploying either site therefore retains the
 other.
 
 The Playground is the public demo: it offers the built-in Autzen or Chicago
-dataset, a custom HTTP(S) URL, or a local file. For remote sources, **Probe
-source** calls the public `probeCopcSource()` API and shows the browser-visible
-HTTP status, CORS readability, Range support, COPC detection, point format,
-size, validation level, and warnings. It does not create or replace a layer.
-The matching **Load source** action is enabled only for that exact probed URL
-and is disabled for known incompatibilities. Unknown checks are shown as
-unknown; Load is then an explicit attempt and can still fail. Editing the URL
-invalidates its probe. Local files bypass the HTTP probe and remain in the
-browser. Choose a local file with **Choose a COPC file** or drop one COPC file
-anywhere on the page; both actions use the existing local loader. The drop
-overlay identifies the page as the target, and multiple files are rejected
+dataset, a custom HTTP(S) URL, or a local file. Clicking **Load source** on a
+remote source automatically runs the public `probeCopcSource()` check before
+streaming, while **Probe source** remains available as an optional diagnostic
+check that inspects browser-visible HTTP status, CORS readability, Range
+support, COPC detection, point format, size, validation level, and warnings
+without creating or replacing a layer. Known incompatibilities disable
+**Load source** for that URL until the URL is edited. Unknown checks are shown
+as unknown; Load is then an explicit attempt and can still fail. Editing the
+URL invalidates any prior probe. Local files bypass the HTTP probe and remain
+in the browser. Choose a local file with **Open local COPC file** or drop one
+COPC file anywhere on the page; both actions use the existing local loader. The
+drop overlay identifies the page as the target, and multiple files are rejected
 with a recoverable message. Local Files are read from bounded browser-local
 slices and are never uploaded. Ordinary LAS/LAZ files without valid COPC
 hierarchy metadata are unsupported; a `.copc.laz` filename alone does not
 establish validity.
+
+The Playground follows the OS/browser color scheme by default and includes a
+Light/Dark theme toggle in the global header whose choice persists in
+`localStorage`. It also supports English, Korean, and Japanese UI localization
+(auto-detected from the browser locale or `?lang=en|ko|ja`, with a persistent
+header language switcher).
 
 After load, the source panel displays point count, point format, source bounds,
 source-provided WKT availability, active backend, and renderer when available.
@@ -100,8 +107,8 @@ Canonical share links include normalized control settings but omit the source
 by default. An optional source is included only when it is a query-free
 HTTP(S) URL. Credentials, query strings, fragments, local paths, and file
 contents are excluded. Opening a link restores settings; a safe included URL
-still needs a fresh Probe and explicit Load. Settings-only links do not claim a
-layer is loaded.
+still requires an explicit **Load source** click (or optional **Probe source**).
+Settings-only links do not claim a layer is loaded.
 
 HTTP sources must allow browser CORS and usable byte-range requests. The probe
 reports evidence available to the browser and preserves the package's response

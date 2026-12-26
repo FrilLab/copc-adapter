@@ -12,6 +12,8 @@ export type UiSegmentedControl<Value extends string> = {
   setValue(value: Value): void;
   /** Replace available choices and keep the selection on an enabled option. */
   setOptions(options: readonly UiSegmentOption<Value>[]): void;
+  /** Update the accessible radiogroup label. */
+  setLabel(label: string): void;
   /** Remove the control from the document. */
   destroy(): void;
 };
@@ -137,6 +139,9 @@ export function mountSegmentedControl<Value extends string>(
       choices = [...nextChoices];
       sync();
     },
+    setLabel(label) {
+      group.setAttribute("aria-label", label);
+    },
     destroy() {
       group.remove();
       buttons.clear();
@@ -197,6 +202,8 @@ export type UiSlider = {
   setValue(value: number): void;
   /** Disable interaction while preserving the currently displayed value. */
   setDisabled(disabled: boolean): void;
+  /** Update visible and accessible slider labels (e.g. on locale change). */
+  setLabel(label: string, formatValue?: (value: number) => string): void;
   /** Remove the slider from the document. */
   destroy(): void;
 };
@@ -241,7 +248,7 @@ export function mountSlider(
   wrapper.append(heading, input);
   target.replaceChildren(wrapper);
 
-  const format =
+  let format =
     options.formatValue ?? ((value: number) => formatUiNumber(value));
   let value = normalizeRangeValue(options.value, scale);
   const sync = (): void => {
@@ -265,6 +272,12 @@ export function mountSlider(
     },
     setDisabled(disabled) {
       input.disabled = disabled;
+    },
+    setLabel(nextLabel, nextFormat) {
+      label.textContent = nextLabel;
+      input.setAttribute("aria-label", nextLabel);
+      if (nextFormat) format = nextFormat;
+      sync();
     },
     destroy() {
       wrapper.remove();

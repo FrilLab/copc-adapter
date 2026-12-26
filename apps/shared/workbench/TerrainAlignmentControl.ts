@@ -1,3 +1,8 @@
+import {
+  defaultWorkbenchTranslate,
+  type WorkbenchMessageTranslator,
+} from "./SchemaOptionPanel.ts";
+
 export type TerrainAlignmentPoint = Readonly<{
   ownerId?: string;
   nodeKey: string;
@@ -88,6 +93,7 @@ export type TerrainAlignmentControl = {
 
 export type TerrainAlignmentControlOptions<Point extends TerrainAlignmentPoint = TerrainAlignmentPoint> = {
   readonly target: HTMLElement;
+  readonly t?: WorkbenchMessageTranslator;
   readonly getState: () => Omit<TerrainAlignmentControlState, "selectedPoint"> & {
     readonly selectedPoint?: Point;
   };
@@ -155,8 +161,9 @@ function formatMeters(value: number | undefined): string {
 export function mountTerrainAlignmentControl<Point extends TerrainAlignmentPoint>(
   options: TerrainAlignmentControlOptions<Point>,
 ): TerrainAlignmentControl {
+  const t = options.t ?? defaultWorkbenchTranslate;
   const root = makeElement("section", "terrain-alignment-command");
-  root.setAttribute("aria-label", "Terrain estimate and approval");
+  root.setAttribute("aria-label", t("terrain.align.ariaLabel"));
   const provider = makeElement("p", "terrain-alignment-command__provider");
   provider.setAttribute("role", "status");
   provider.setAttribute("aria-live", "polite");
@@ -177,7 +184,8 @@ export function mountTerrainAlignmentControl<Point extends TerrainAlignmentPoint
   preview.setAttribute("aria-live", "polite");
   const adjustmentLabel = makeElement("label", "ui-field terrain-alignment-command__adjustment");
   adjustmentLabel.htmlFor = "terrain-fine-adjustment";
-  adjustmentLabel.append(document.createTextNode("Fine adjustment (cm)"));
+  const adjustmentLabelText = document.createTextNode(t("terrain.align.fineAdjustment"));
+  adjustmentLabel.append(adjustmentLabelText);
   const adjustment = makeElement("input");
   adjustment.id = "terrain-fine-adjustment";
   adjustment.type = "range";
@@ -193,28 +201,29 @@ export function mountTerrainAlignmentControl<Point extends TerrainAlignmentPoint
   const groundConfirmation = makeElement("input");
   groundConfirmation.id = "terrain-ground-confirmation";
   groundConfirmation.type = "checkbox";
-  groundConfirmationLabel.append(groundConfirmation, document.createTextNode("I confirm the selected point is ground"));
+  const groundConfirmationText = document.createTextNode(t("terrain.align.groundConfirm"));
+  groundConfirmationLabel.append(groundConfirmation, groundConfirmationText);
   const actions = makeElement("div", "terrain-alignment-command__actions");
   const addAnchor = makeElement("button", "schema-action");
   addAnchor.type = "button";
-  addAnchor.textContent = "Add selected anchor";
+  addAnchor.textContent = t("terrain.align.addAnchor");
   const estimateButton = makeElement("button", "schema-action");
   estimateButton.type = "button";
-  estimateButton.textContent = "Estimate Terrain";
+  estimateButton.textContent = t("terrain.align.estimate");
   const cancelButton = makeElement("button", "schema-action terrain-alignment-command__secondary");
   cancelButton.type = "button";
-  cancelButton.textContent = "Cancel estimate";
+  cancelButton.textContent = t("terrain.align.cancel");
   const applyButton = makeElement("button", "schema-action");
   applyButton.type = "button";
-  applyButton.textContent = "Approve and apply";
+  applyButton.textContent = t("terrain.align.apply");
   const resetButton = makeElement("button", "schema-action terrain-alignment-command__secondary");
   resetButton.type = "button";
-  resetButton.textContent = "Reset anchors and estimate";
+  resetButton.textContent = t("terrain.align.reset");
   actions.append(addAnchor, estimateButton, cancelButton, applyButton, resetButton);
   const warning = makeElement("p", "terrain-alignment-command__warning");
-  warning.textContent = "This preview is numerical only. It is not a geoid or vertical-datum correction. Approve to apply the final heightOffsetMeters total; do not add the Terrain residual twice.";
+  warning.textContent = t("terrain.align.warning");
   const fineHelp = makeElement("p", "terrain-alignment-command__help");
-  fineHelp.textContent = "Fine adjustment is bounded to ±100 cm and is added once to the proposed final offset.";
+  fineHelp.textContent = t("terrain.align.fineHelp");
 
   root.append(provider, selected, groundConfirmationLabel, actions, anchorList, message, preview, adjustmentLabel, fineHelp, warning, error);
   options.target.replaceChildren(root);
@@ -241,6 +250,16 @@ export function mountTerrainAlignmentControl<Point extends TerrainAlignmentPoint
 
   const render = (): void => {
     if (destroyed) return;
+    root.setAttribute("aria-label", t("terrain.align.ariaLabel"));
+    adjustmentLabelText.nodeValue = t("terrain.align.fineAdjustment");
+    groundConfirmationText.nodeValue = t("terrain.align.groundConfirm");
+    addAnchor.textContent = t("terrain.align.addAnchor");
+    estimateButton.textContent = t("terrain.align.estimate");
+    cancelButton.textContent = t("terrain.align.cancel");
+    applyButton.textContent = t("terrain.align.apply");
+    resetButton.textContent = t("terrain.align.reset");
+    warning.textContent = t("terrain.align.warning");
+    fineHelp.textContent = t("terrain.align.fineHelp");
     const state = options.getState();
     const selectedPoint = state.selectedPoint;
     if (lastContextKey !== state.contextKey) {
@@ -273,13 +292,13 @@ export function mountTerrainAlignmentControl<Point extends TerrainAlignmentPoint
 
     provider.textContent = state.providerStatus +
       (state.renderer === "cesium" && state.apiAvailable && !state.batchAvailable
-        ? " · this release supports one anchor per estimate; batch estimates are unavailable."
+        ? ` · ${t("terrain.align.singleAnchorNote")}`
         : "");
     selected.textContent = selectedPoint
       ? `Selected point: ${pointSummary(selectedPoint)} · displayed height ${formatMeters(selectedPoint.height)} · source XYZ ${selectedPoint.source ? `${selectedPoint.source.x}, ${selectedPoint.source.y}, ${selectedPoint.source.z}` : "not retained"}`
       : state.renderer === "three"
-        ? "Terrain alignment is unavailable in Three.js mode. Select Cesium to use the consumer-owned Terrain provider."
-        : "Select a point from the active COPC layer to add a ground anchor.";
+        ? t("terrain.align.threeUnavailable")
+        : t("terrain.align.selectPoint");
     groundConfirmationLabel.hidden = !selectedPoint || selectedPoint.classification === 2;
     const pointIsValid = selectedPoint !== undefined && validPoint(selectedPoint);
     const pointAlreadyAdded = selectedPoint !== undefined && candidates.some(
@@ -308,13 +327,13 @@ export function mountTerrainAlignmentControl<Point extends TerrainAlignmentPoint
     adjustmentValue.textContent = `${fineAdjustmentCentimeters > 0 ? "+" : ""}${fineAdjustmentCentimeters} cm`;
     groundConfirmation.disabled = state.applying || applying || estimateController !== undefined || !selectedPoint || selectedPoint.classification === 2;
     message.textContent = state.renderer === "three"
-      ? "Three.js does not own a Cesium Terrain provider, so this command cannot sample Terrain in this mode."
+      ? t("terrain.align.threeMessage")
       : state.apiUnavailableReason && !state.apiAvailable
         ? state.apiUnavailableReason
         : selectedPoint && !pointIsValid
           ? "The selected point has invalid identity or coordinates and cannot be used as a ground anchor."
           : providerUnavailable
-            ? `${state.providerStatus} A real supported Terrain provider is required; the WGS84 ellipsoid is not sampled as terrain.`
+            ? t("terrain.align.providerRequired", { status: state.providerStatus })
             : currentAnchorRequired
               ? "The selected point changed. Select the saved anchor again before estimating one point, or add a second anchor for a batch estimate."
               : estimateResult?.status === "uncertain"
@@ -345,8 +364,8 @@ export function mountTerrainAlignmentControl<Point extends TerrainAlignmentPoint
     if (!estimateResult) {
       preview.textContent = candidates.length === 0
         ? singleAnchorMode && selectedPoint
-          ? "The selected point will be sampled after ground status is confirmed. No source XYZ or active height offset changes before approval."
-          : "No anchor has been added. Source XYZ and the active layer remain unchanged until approval."
+          ? t("terrain.align.previewSelectedSingle")
+          : t("terrain.align.previewNoAnchor")
         : `${candidates.length} anchor${candidates.length === 1 ? "" : "s"} added. ${candidates.length < 2 ? "A single anchor uses the single-point estimate; a robust batch needs at least two." : "A batch estimate will report accepted and rejected samples, median residual, and spread."}`;
       preview.dataset.status = "empty";
       adjustmentLabel.hidden = true;

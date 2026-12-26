@@ -1,4 +1,8 @@
-import type { SchemaSpecialControlOptions, SchemaSpecialControl } from "./SchemaOptionPanel.ts";
+import {
+  defaultWorkbenchTranslate,
+  type SchemaSpecialControlOptions,
+  type SchemaSpecialControl,
+} from "./SchemaOptionPanel.ts";
 import {
   getVerticalGridResourceDetails,
   type VerifiedVerticalGrid,
@@ -68,20 +72,20 @@ function renderGridDetails(target: HTMLElement, value: unknown): void {
 export function mountVerticalGridControl(
   options: VerticalGridControlOptions,
 ): SchemaSpecialControl {
+  const t = options.t ?? defaultWorkbenchTranslate;
   const root = element("div", "vertical-grid-control");
   const introduction = element("p", "schema-option__hint");
-  introduction.textContent =
-    "Optional local EGM2008 conversion (EPSG:3855 to WGS 84 ellipsoidal height, EPSG:4979). Choose the pinned NGA raw file or OSGeo Public Domain GTX; the file is never downloaded or shared.";
+  introduction.textContent = t("special.verticalGrid.intro");
   const label = element("label", "vertical-grid-control__file-label");
   label.htmlFor = "vertical-grid-file";
-  label.textContent = "Choose an NGA EGM2008 or OSGeo PROJ grid file";
+  label.textContent = t("special.verticalGrid.fileLabel");
   const fileInput = element("input");
   fileInput.id = "vertical-grid-file";
   fileInput.type = "file";
   fileInput.setAttribute("aria-label", label.textContent);
   const clear = element("button", "schema-action");
   clear.type = "button";
-  clear.textContent = "Remove vertical grid";
+  clear.textContent = t("special.verticalGrid.remove");
   const status = element("p", "vertical-grid-control__status");
   status.setAttribute("role", "status");
   status.setAttribute("aria-live", "polite");
@@ -90,7 +94,7 @@ export function mountVerticalGridControl(
   error.hidden = true;
   const metadata = element("details", "vertical-grid-control__details");
   const summary = element("summary");
-  summary.textContent = "Verified grid metadata and provenance";
+  summary.textContent = t("special.verticalGrid.metadataSummary");
   const metadataContent = element("div");
   metadata.append(summary, metadataContent);
   root.append(introduction, label, fileInput, clear, status, error, metadata);
@@ -108,8 +112,14 @@ export function mountVerticalGridControl(
     const applied = selected && options.isApplied(value);
     const allowed = canLoadAnother && !selected;
     fileInput.disabled = loading || !allowed;
+    introduction.textContent = t("special.verticalGrid.intro");
+    label.textContent = t("special.verticalGrid.fileLabel");
+    fileInput.setAttribute("aria-label", label.textContent);
+    summary.textContent = t("special.verticalGrid.metadataSummary");
     clear.disabled = !selected && !loading;
-    clear.textContent = loading ? "Discard loading result" : "Remove vertical grid";
+    clear.textContent = loading
+      ? t("special.verticalGrid.discard")
+      : t("special.verticalGrid.remove");
     if (loading) {
       status.textContent = "Verifying the local grid in bounded row chunks. The public loader cannot interrupt an active digest; discard will ignore its result when loading finishes.";
     } else if (applied) {
@@ -119,7 +129,7 @@ export function mountVerticalGridControl(
     } else if (!canLoadAnother) {
       status.textContent = "A source load is active or a vertical grid is still applied. Wait for the load, or remove and apply the active grid before selecting a replacement.";
     } else {
-      status.textContent = "No vertical grid is applied. Select the exact 149,368,328-byte NGA raw file or 149,333,800-byte OSGeo GTX; SHA-256, CRS and layout are verified before it becomes pending.";
+      status.textContent = t("special.verticalGrid.statusNone");
     }
     renderGridDetails(metadataContent, value);
     metadata.hidden = !selected;
@@ -181,6 +191,9 @@ export function mountVerticalGridControl(
       refresh();
     },
     updateContext() {
+      refresh();
+    },
+    refreshLocale() {
       refresh();
     },
     destroy() {

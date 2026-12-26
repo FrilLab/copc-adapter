@@ -8,9 +8,10 @@ import {
   createPaletteRows,
   MAX_PALETTE_STOPS,
 } from "./dimensionControls.ts";
-import type {
-  SchemaSpecialControl,
-  SchemaSpecialControlOptions,
+import {
+  defaultWorkbenchTranslate,
+  type SchemaSpecialControl,
+  type SchemaSpecialControlOptions,
 } from "./SchemaOptionPanel.ts";
 
 const DEFAULT_ELEVATION_PALETTE: readonly SchemaDimensionColorStop[] = [
@@ -67,44 +68,49 @@ function currentStyle(value: unknown): SchemaElevationStyle | undefined {
 function createElevationRangeControl(
   options: SchemaSpecialControlOptions,
 ): SchemaSpecialControl {
+  const t = options.t ?? defaultWorkbenchTranslate;
+  let lastValue: unknown = options.value;
   const root = element("div", "schema-special-elevation-range");
   const row = element("div", "elevation-range-row");
   const minLabel = element("label", "ui-field");
-  minLabel.textContent = "Minimum height (m)";
+  const minText = document.createTextNode(t("special.elevation.minLabel"));
+  minLabel.append(minText);
   const min = element("input");
   min.type = "number";
   min.step = "any";
-  min.placeholder = "Dataset minimum";
+  min.placeholder = t("special.elevation.minPlaceholder");
   min.setAttribute("aria-label", "Elevation range minimum metres");
   minLabel.append(min);
 
   const maxLabel = element("label", "ui-field");
-  maxLabel.textContent = "Maximum height (m)";
+  const maxText = document.createTextNode(t("special.elevation.maxLabel"));
+  maxLabel.append(maxText);
   const max = element("input");
   max.type = "number";
   max.step = "any";
-  max.placeholder = "Dataset maximum";
+  max.placeholder = t("special.elevation.maxPlaceholder");
   max.setAttribute("aria-label", "Elevation range maximum metres");
   maxLabel.append(max);
   row.append(minLabel, maxLabel);
 
   const help = element("p", "field-help");
-  help.textContent = "Absolute displayed WGS 84 ellipsoidal height, in metres. The height includes configured vertical transformation and manual height offset; it is not source Z, dataset-relative height, or height above ground.";
+  help.textContent = t("special.elevation.help");
   const legend = element("p", "field-help elevation-range-legend");
   const reset = element("button", "schema-action");
   reset.type = "button";
-  reset.textContent = "Use dataset range";
+  reset.textContent = t("special.elevation.useDatasetRange");
   const onReset = (): void => options.onChange(undefined);
   reset.addEventListener("click", onReset);
   root.append(row, legend, help, reset);
 
   const setValue = (value: unknown): void => {
+    lastValue = value;
     const range = currentRange(value);
     if (document.activeElement !== min) min.value = range ? String(range.min) : "";
     if (document.activeElement !== max) max.value = range ? String(range.max) : "";
     legend.textContent = range
-      ? `Color range · ${range.min}–${range.max} m · displayed WGS 84 ellipsoidal height`
-      : "Color range · dataset elevation bounds · displayed WGS 84 ellipsoidal height (m)";
+      ? t("special.elevation.legendCustom", { min: range.min, max: range.max })
+      : t("special.elevation.legendDefault");
   };
   const update = (): void => {
     if (min.value.trim() === "" && max.value.trim() === "") {
@@ -122,6 +128,15 @@ function createElevationRangeControl(
   return {
     element: root,
     setValue,
+    refreshLocale() {
+      minText.nodeValue = t("special.elevation.minLabel");
+      min.placeholder = t("special.elevation.minPlaceholder");
+      maxText.nodeValue = t("special.elevation.maxLabel");
+      max.placeholder = t("special.elevation.maxPlaceholder");
+      help.textContent = t("special.elevation.help");
+      reset.textContent = t("special.elevation.useDatasetRange");
+      setValue(lastValue);
+    },
     destroy() {
       min.removeEventListener("change", update);
       max.removeEventListener("change", update);
@@ -161,29 +176,35 @@ function presetValue(style: SchemaElevationStyle | undefined): string {
 function createElevationStyleControl(
   options: SchemaSpecialControlOptions,
 ): SchemaSpecialControl {
+  const t = options.t ?? defaultWorkbenchTranslate;
   let style = currentStyle(options.value);
   let context = options.context;
   const root = element("div", "schema-special-elevation-style");
 
   const presetLabel = element("label", "ui-field");
-  presetLabel.textContent = "Color preset";
+  const presetText = document.createTextNode(t("special.elevation.presetLabel"));
+  presetLabel.append(presetText);
   const preset = element("select");
   preset.setAttribute("aria-label", "Elevation color preset");
-  for (const [value, label] of [
-    ["adapter-default", "Adapter default · terrain ramp"],
-    ["blue-white-red", "Blue · white · red"],
-    ["grayscale", "Grayscale"],
-    ["thermal", "Thermal"],
-    ["custom", "Custom"],
-  ]) preset.add(new Option(label!, value!));
+  const presetOptions: Array<{ value: string; key: "special.elevation.preset.default" | "special.elevation.preset.blueWhiteRed" | "special.elevation.preset.grayscale" | "special.elevation.preset.thermal" | "special.elevation.preset.custom"; el: HTMLOptionElement }> = [
+    { value: "adapter-default", key: "special.elevation.preset.default", el: new Option(t("special.elevation.preset.default"), "adapter-default") },
+    { value: "blue-white-red", key: "special.elevation.preset.blueWhiteRed", el: new Option(t("special.elevation.preset.blueWhiteRed"), "blue-white-red") },
+    { value: "grayscale", key: "special.elevation.preset.grayscale", el: new Option(t("special.elevation.preset.grayscale"), "grayscale") },
+    { value: "thermal", key: "special.elevation.preset.thermal", el: new Option(t("special.elevation.preset.thermal"), "thermal") },
+    { value: "custom", key: "special.elevation.preset.custom", el: new Option(t("special.elevation.preset.custom"), "custom") },
+  ];
+  for (const item of presetOptions) preset.add(item.el);
   presetLabel.append(preset);
 
   const interpolationLabel = element("label", "ui-field");
-  interpolationLabel.textContent = "Interpolation";
+  const interpolationText = document.createTextNode(t("special.elevation.interpolationLabel"));
+  interpolationLabel.append(interpolationText);
   const interpolation = element("select");
   interpolation.setAttribute("aria-label", "Elevation ramp interpolation");
-  interpolation.add(new Option("Linear", "linear"));
-  interpolation.add(new Option("Step", "step"));
+  const linearOption = new Option(t("special.elevation.interpolation.linear"), "linear");
+  const stepOption = new Option(t("special.elevation.interpolation.step"), "step");
+  interpolation.add(linearOption);
+  interpolation.add(stepOption);
   interpolationLabel.append(interpolation);
 
   const legend = element("div", "dimension-ramp-legend");
@@ -194,14 +215,14 @@ function createElevationStyleControl(
   const stops = element("div", "dimension-ramp-stops");
   const add = element("button", "schema-action");
   add.type = "button";
-  add.textContent = "Add stop";
+  add.textContent = t("special.elevation.addStop");
   const reset = element("button", "schema-action");
   reset.type = "button";
-  reset.textContent = "Reset ramp";
+  reset.textContent = t("special.elevation.resetRamp");
   const actions = element("div", "dimension-editor-actions");
   actions.append(add, reset);
   const note = element("p", "field-help");
-  note.textContent = "Stop positions and alpha are normalized from 0 to 1. Missing or non-finite heights use the ramp midpoint.";
+  note.textContent = t("special.elevation.stopsNote");
   details.append(summary, note, stops, actions);
   root.append(presetLabel, interpolationLabel, legend, legendLabel, details);
 
@@ -218,17 +239,17 @@ function createElevationStyleControl(
     legend.style.background = `linear-gradient(to right, ${gradientStops.join(", ")})`;
     const rangeText = selectedRange
       ? `${selectedRange.min}–${selectedRange.max} m`
-      : "dataset bounds (m)";
-    legendLabel.textContent = `${rangeText} · WGS 84 ellipsoidal height`;
+      : t("special.elevation.datasetBounds");
+    legendLabel.textContent = t("special.elevation.rampLegend", { range: rangeText });
     legend.setAttribute("aria-label", `Elevation color ramp · ${legendLabel.textContent}`);
-    summary.textContent = `Advanced · edit color stops (${palette().length})`;
+    summary.textContent = t("special.elevation.stopsSummary", { count: palette().length });
     add.disabled = palette().length >= MAX_PALETTE_STOPS;
   };
   const renderPalette = (): void => {
     createPaletteRows(stops, palette(), (nextPalette) => {
       style = { ...(style ?? {}), palette: nextPalette };
       emit();
-    });
+    }, t);
     renderLegend();
   };
   const emit = (): void => {
@@ -300,6 +321,17 @@ function createElevationStyleControl(
     updateContext(nextContext) {
       context = nextContext;
       renderLegend();
+    },
+    refreshLocale() {
+      presetText.nodeValue = t("special.elevation.presetLabel");
+      for (const item of presetOptions) item.el.textContent = t(item.key);
+      interpolationText.nodeValue = t("special.elevation.interpolationLabel");
+      linearOption.textContent = t("special.elevation.interpolation.linear");
+      stepOption.textContent = t("special.elevation.interpolation.step");
+      add.textContent = t("special.elevation.addStop");
+      reset.textContent = t("special.elevation.resetRamp");
+      note.textContent = t("special.elevation.stopsNote");
+      renderPalette();
     },
     destroy() {
       preset.removeEventListener("change", onPresetChange);

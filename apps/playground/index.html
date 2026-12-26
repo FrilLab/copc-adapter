@@ -7,8 +7,25 @@
       name="description"
       content="Explore the COPC Adapter with Cesium and Three.js in a browser-based Playground."
     />
-    <meta name="theme-color" content="#0b1118" />
+    <meta name="theme-color" content="#ffffff" />
     <title>COPC Adapter Playground</title>
+    <script>
+      (function () {
+        try {
+          var pref = localStorage.getItem("frillab-copc-workbench.theme.v1");
+          var dark =
+            pref === "dark" ||
+            (pref !== "light" &&
+              window.matchMedia &&
+              window.matchMedia("(prefers-color-scheme: dark)").matches);
+          var resolved = dark ? "dark" : "light";
+          document.documentElement.dataset.theme = resolved;
+          document.documentElement.style.colorScheme = resolved;
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.content = dark ? "#171717" : "#ffffff";
+        } catch (_) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="app"></div>

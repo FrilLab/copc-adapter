@@ -83,7 +83,14 @@ function createDropOverlay(document: Document): HTMLDivElement {
 export function mountCopcFileDropTarget(
   options: CopcFileDropOptions,
   document: Document = globalThis.document,
-): { destroy(): void } {
+): {
+  setLabels(labels: {
+    readonly ariaLabel?: string;
+    readonly title?: string;
+    readonly detail?: string;
+  }): void;
+  destroy(): void;
+} {
   const overlay = createDropOverlay(document);
   document.body.append(overlay);
   let active = false;
@@ -168,6 +175,13 @@ export function mountCopcFileDropTarget(
   globalThis.window.addEventListener("blur", onDragEnd);
 
   return {
+    setLabels(labels): void {
+      if (labels.ariaLabel) overlay.setAttribute("aria-label", labels.ariaLabel);
+      const titleEl = overlay.querySelector("strong");
+      const detailEl = overlay.querySelector("span");
+      if (labels.title && titleEl) titleEl.textContent = labels.title;
+      if (labels.detail && detailEl) detailEl.textContent = labels.detail;
+    },
     destroy(): void {
       clear();
       document.removeEventListener("dragenter", onDragEnter, true);

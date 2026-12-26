@@ -667,8 +667,8 @@ test("editing a URL while its probe is pending invalidates the exact probe ident
     await page.locator("#custom-url").fill("https://example.com/second.copc.laz");
     releaseProbe();
     await expect(page.getByRole("button", { name: "Probe source" })).toBeEnabled();
-    await expect(page.getByRole("button", { name: "Load source" })).toBeDisabled();
-    await expect(page.locator("#source-probe")).toHaveText("Source changed. Probe it before loading.");
+    await expect(page.getByRole("button", { name: "Load source" })).toBeEnabled();
+    await expect(page.locator("#source-probe")).toHaveText("Source changed. Load directly or probe first.");
     await expect(page.locator("#source-probe-details")).toBeHidden();
   } finally {
     releaseProbe();

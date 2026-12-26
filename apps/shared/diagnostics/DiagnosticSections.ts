@@ -18,6 +18,11 @@ export type DiagnosticValues = Readonly<Record<string, string | undefined>>;
 
 export type DiagnosticSectionsController = {
   update(values: object): void;
+  setLabels(labels: {
+    readonly sections?: Readonly<Record<string, string>>;
+    readonly fields?: Readonly<Record<string, string>>;
+    readonly unavailableLabel?: string;
+  }): void;
   destroy(): void;
 };
 
@@ -63,6 +68,10 @@ export function mountDiagnosticSections(
   const root = document.createElement("div");
   root.className = options.className ?? "workbench-diagnostic-sections";
   const values = new Map<string, HTMLElement>();
+  const sectionSummaries = new Map<string, HTMLElement>();
+  const fieldLabels = new Map<string, HTMLElement>();
+  let unavailableLabel = "Not available";
+  let lastValues: DiagnosticValues = {};
   const sectionClassName = options.sectionClassName ?? "workbench-diagnostic-section";
 
   for (const section of sections) {
@@ -75,6 +84,7 @@ export function mountDiagnosticSections(
 
     const summary = document.createElement("summary");
     summary.textContent = section.title;
+    sectionSummaries.set(section.id, summary);
     group.append(summary);
     if (section.description) {
       const description = document.createElement("p");
@@ -90,6 +100,7 @@ export function mountDiagnosticSections(
       row.dataset.diagnosticKey = field.key;
       const label = document.createElement("dt");
       label.textContent = field.label;
+      fieldLabels.set(field.key, label);
       const value = document.createElement("dd");
       value.className = [
         "workbench-diagnostic-value",
@@ -110,15 +121,33 @@ export function mountDiagnosticSections(
 
   target.replaceChildren(root);
   const update = (nextValues: object): void => {
-    const next = nextValues as DiagnosticValues;
+    lastValues = nextValues as DiagnosticValues;
     for (const [key, element] of values) {
-      element.textContent = next[key] ?? "Not available";
+      element.textContent = lastValues[key] ?? unavailableLabel;
     }
   };
   update({});
 
   return {
     update,
+    setLabels(labels): void {
+      if (labels.sections) {
+        for (const [id, title] of Object.entries(labels.sections)) {
+          const summary = sectionSummaries.get(id);
+          if (summary) summary.textContent = title;
+        }
+      }
+      if (labels.fields) {
+        for (const [key, text] of Object.entries(labels.fields)) {
+          const label = fieldLabels.get(key);
+          if (label) label.textContent = text;
+        }
+      }
+      if (labels.unavailableLabel !== undefined) {
+        unavailableLabel = labels.unavailableLabel;
+        update(lastValues);
+      }
+    },
     destroy(): void {
       root.remove();
     },

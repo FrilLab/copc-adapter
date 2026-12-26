@@ -26,11 +26,29 @@ export type IntegrationCodeAppliedStatus = {
   readonly appliedAt?: number;
 };
 
+export type IntegrationCodePanelLabels = {
+  readonly heading?: string;
+  readonly intro?: string;
+  readonly detailAria?: string;
+  readonly minimal?: string;
+  readonly explicit?: string;
+  readonly terrainRecipe?: string;
+  readonly copyCode?: string;
+  readonly copied?: string;
+  readonly copyFailed?: string;
+  readonly includeExactSource?: string;
+  readonly installLabel?: string;
+  readonly copyInstall?: string;
+  readonly includeShareSource?: string;
+  readonly copyShare?: string;
+};
+
 export type IntegrationCodePanelController = {
   setContent(content: IntegrationCodePanelContent): void;
   setAppliedStatus(status: IntegrationCodeAppliedStatus): void;
   setTerrainAlignmentRecipeAvailable(available: boolean): void;
   setStatus(message: string): void;
+  setLabels(labels: IntegrationCodePanelLabels): void;
   setSourcePrivacySelection(
     source: string | Blob | undefined,
     includeExactSource: boolean,
@@ -159,8 +177,10 @@ export function mountIntegrationCodePanel(options: {
     if (!element) throw new Error("The shared Code panel is missing #" + id + ".");
     return element;
   };
+  const headingSpan = panel.querySelector<HTMLElement>("summary > span:first-child")!;
   const summary = panel.querySelector<HTMLElement>(".summary-state")!;
   const intro = panel.querySelector<HTMLElement>(".generated-code-intro")!;
+  const codeModeGroup = panel.querySelector<HTMLElement>(".code-mode-control")!;
   const modeMinimal = get<HTMLButtonElement>("code-mode-minimal");
   const modeExplicit = get<HTMLButtonElement>("code-mode-explicit");
   const exactSourceInput = get<HTMLInputElement>("include-exact-source");
@@ -180,6 +200,11 @@ export function mountIntegrationCodePanel(options: {
   const copyInstallButton = get<HTMLButtonElement>("copy-install");
   const copyShareButton = get<HTMLButtonElement>("copy-share-link");
   const status = get<HTMLElement>("share-status");
+  let copyCodeLabel = "Copy code";
+  let copyInstallLabel = "Copy install command";
+  let copyShareLabel = "Copy share link";
+  let copiedLabel = "Copied";
+  let copyFailedLabel = "Copy failed";
   let content: IntegrationCodePanelContent = { code: "" };
   let mode: IntegrationCodePanelState["mode"] = "minimal";
   let appliedStatus: IntegrationCodeAppliedStatus | undefined;
@@ -309,19 +334,19 @@ export function mountIntegrationCodePanel(options: {
     button: HTMLButtonElement,
     value: string,
     success: string,
-    label: string,
+    getLabel: () => string,
   ): Promise<void> => {
     try {
       await copyText(value);
-      button.textContent = "Copied";
+      button.textContent = copiedLabel;
       setStatus(success);
     } catch {
-      button.textContent = "Copy failed";
+      button.textContent = copyFailedLabel;
       setStatus("Copy failed. Select the visible text and copy it manually.");
     }
     const timer = window.setTimeout(() => {
       timers.delete(timer);
-      if (!disposed) button.textContent = label;
+      if (!disposed) button.textContent = getLabel();
     }, 1800);
     timers.add(timer);
   };
@@ -363,10 +388,10 @@ export function mountIntegrationCodePanel(options: {
       setStatus("Copy cancelled. Switch to the placeholder source to copy without the exact source value.");
       return;
     }
-    await copyWithFeedback(copyCodeButton, codeElement.textContent ?? "", "Generated code copied.", "Copy code");
+    await copyWithFeedback(copyCodeButton, codeElement.textContent ?? "", "Generated code copied.", () => copyCodeLabel);
   };
   const onCopyInstall = async (): Promise<void> => {
-    await copyWithFeedback(copyInstallButton, installCommand.textContent ?? "", "Install command copied.", "Copy install command");
+    await copyWithFeedback(copyInstallButton, installCommand.textContent ?? "", "Install command copied.", () => copyInstallLabel);
   };
   const onCopyShare = async (): Promise<void> => {
     if (!options.createShareLink) return;
@@ -375,7 +400,7 @@ export function mountIntegrationCodePanel(options: {
         copyShareButton,
         options.createShareLink(shareSourceInput.checked),
         "Share link copied.",
-        "Copy share link",
+        () => copyShareLabel,
       );
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "Unable to create a safe share link.");
@@ -409,6 +434,34 @@ export function mountIntegrationCodePanel(options: {
       }
     },
     setStatus,
+    setLabels(labels): void {
+      const setCheckboxLabel = (labelEl: HTMLLabelElement, input: HTMLInputElement, text: string): void => {
+        labelEl.replaceChildren(input, document.createTextNode(" " + text));
+      };
+      if (labels.heading) headingSpan.textContent = labels.heading;
+      if (labels.intro) intro.textContent = labels.intro;
+      if (labels.detailAria) codeModeGroup.setAttribute("aria-label", labels.detailAria);
+      if (labels.minimal) modeMinimal.textContent = labels.minimal;
+      if (labels.explicit) modeExplicit.textContent = labels.explicit;
+      if (labels.terrainRecipe) setCheckboxLabel(terrainRecipeOption, terrainRecipeInput, labels.terrainRecipe);
+      if (labels.includeExactSource) setCheckboxLabel(exactSourceOption, exactSourceInput, labels.includeExactSource);
+      if (labels.includeShareSource) setCheckboxLabel(shareSourceOption, shareSourceInput, labels.includeShareSource);
+      if (labels.installLabel) installLabel.textContent = labels.installLabel;
+      if (labels.copyCode) {
+        copyCodeLabel = labels.copyCode;
+        copyCodeButton.textContent = copyCodeLabel;
+      }
+      if (labels.copyInstall) {
+        copyInstallLabel = labels.copyInstall;
+        copyInstallButton.textContent = copyInstallLabel;
+      }
+      if (labels.copyShare) {
+        copyShareLabel = labels.copyShare;
+        copyShareButton.textContent = copyShareLabel;
+      }
+      if (labels.copied) copiedLabel = labels.copied;
+      if (labels.copyFailed) copyFailedLabel = labels.copyFailed;
+    },
     setSourcePrivacySelection(source, includeExactSource, includeShareSource = false): void {
       content = { ...content, source };
       exactSourceInput.checked = includeExactSource;

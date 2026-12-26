@@ -11,27 +11,27 @@
 }
 
 .point-selection-highlight {
-  border: 2px solid #f7fbff;
+  border: 2px solid #ffffff;
   border-radius: 50%;
-  box-shadow: 0 0 0 3px rgb(55 173 255 / 70%), 0 0 14px rgb(55 173 255 / 90%);
-  height: 22px;
+  box-shadow: 0 0 0 2px var(--ui-brand, #1186ce);
+  height: 18px;
   pointer-events: none;
   position: absolute;
   transform: translate(-50%, -50%);
-  width: 22px;
+  width: 18px;
 }
 
 .point-popover {
-  background: #101a26;
-  border: 1px solid #4b6a85;
-  border-radius: 0.55rem;
-  box-shadow: 0 0.6rem 2.2rem rgb(0 0 0 / 48%);
-  color: #edf4fb;
+  background: var(--ui-surface, #ffffff);
+  border: 1px solid var(--ui-border-strong, #d4d4d4);
+  border-radius: var(--ui-radius-lg, 8px);
+  box-shadow: var(--ui-shadow, 0 8px 24px rgb(0 0 0 / 16%));
+  color: var(--ui-fg, #171717);
   max-height: min(70%, 25rem);
   max-width: calc(100% - 1rem);
   min-width: min(13rem, calc(100% - 1rem));
   overflow: auto;
-  padding: 0.65rem 0.75rem;
+  padding: 10px 12px;
   pointer-events: auto;
   position: absolute;
   width: min(20rem, calc(100% - 1rem));
@@ -49,62 +49,67 @@
 }
 
 .point-popover__header h2 {
-  color: #edf4fb;
-  font-size: 0.78rem;
-  font-weight: 650;
+  color: var(--ui-fg, #171717);
+  font-size: 12px;
+  font-weight: 600;
   margin: 0;
 }
 
 .point-popover__close {
   align-items: center;
   background: transparent;
-  border: 1px solid #3b5268;
-  border-radius: 0.25rem;
-  color: #d5e1ec;
+  border: 1px solid var(--ui-border, #e5e5e5);
+  border-radius: var(--ui-radius-sm, 5px);
+  color: var(--ui-muted, #737373);
   cursor: pointer;
   display: inline-flex;
   font: inherit;
-  font-size: 1rem;
-  height: 1.75rem;
+  font-size: 14px;
+  height: 24px;
   justify-content: center;
   line-height: 1;
-  min-width: 1.75rem;
+  min-width: 24px;
   padding: 0;
+}
+
+.point-popover__close:hover {
+  background: var(--ui-surface-secondary, #f5f5f5);
+  color: var(--ui-fg, #171717);
 }
 
 .point-popover__close:focus-visible,
 .point-popover__details summary:focus-visible {
-  outline: 2px solid #62b5ff;
+  outline: 2px solid var(--ui-brand, #1186ce);
   outline-offset: 2px;
 }
 
 .point-popover__summary dl,
 .point-popover__details dl {
   display: grid;
-  gap: 0.25rem 0.65rem;
+  gap: 4px 10px;
   grid-template-columns: minmax(6rem, auto) minmax(0, 1fr);
-  margin: 0.55rem 0 0;
+  margin: 8px 0 0;
 }
 
 .point-popover__summary dt,
 .point-popover__details dt {
-  color: #a8b5c3;
-  font-size: 0.66rem;
+  color: var(--ui-muted, #737373);
+  font-size: 11px;
 }
 
 .point-popover__summary dd,
 .point-popover__details dd {
-  color: #edf4fb;
-  font-family: var(--mono, ui-monospace, monospace);
-  font-size: 0.66rem;
+  color: var(--ui-fg, #171717);
+  font-family: var(--ui-mono, ui-monospace, monospace);
+  font-size: 11px;
   margin: 0;
   overflow-wrap: anywhere;
 }
 
 .point-popover__details {
-  border-top: 1px solid #273b4d;
-  margin-top: 0.6rem;
-  padding-top: 0.5rem;
+  border-top: 1px solid var(--ui-border, #e5e5e5);
+  margin-top: 8px;
+  padding-top: 8px;
 }
 
 .point-popover__details[hidden] {
@@ -112,9 +117,10 @@
 }
 
 .point-popover__details summary {
-  color: #b7d9f7;
+  color: var(--ui-brand-text, #1186ce);
   cursor: pointer;
-  font-size: 0.68rem;
+  font-size: 11px;
+  font-weight: 500;
 }
 
 @media (max-width: 620px) {
