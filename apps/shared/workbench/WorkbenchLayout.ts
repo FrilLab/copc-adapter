@@ -284,7 +284,7 @@ export function mountWorkbenchLayout(
     if (panel === "right") {
       grid.style.setProperty(
         "--workbench-right-tablet-row-track",
-        isExpanded ? "minmax(13.5rem, 34%)" : "2.5rem",
+        isExpanded ? "minmax(0, 34%)" : "2.5rem",
       );
     }
     (panel === "left" ? options.onLeftExpandedChange : options.onRightExpandedChange)?.(isExpanded);

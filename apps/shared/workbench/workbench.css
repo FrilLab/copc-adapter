@@ -1246,7 +1246,7 @@ details[open] > summary::after {
 @media (max-width: 960px) {
   .workbench-three-column {
     grid-template-columns: var(--workbench-left-track, minmax(14rem, 17rem)) minmax(0, 1fr);
-    grid-template-rows: minmax(16rem, 1fr) var(--workbench-right-tablet-row-track, minmax(13.5rem, 34%));
+    grid-template-rows: minmax(0, 1fr) var(--workbench-right-tablet-row-track, minmax(0, 34%));
   }
 
   .workbench-panel-shell--left {

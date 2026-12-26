@@ -153,6 +153,39 @@ test("keeps tablet layout balanced with full-height sidebar and visible statusba
   expect(metrics.statusBottom).toBeLessThanOrEqual(metrics.windowHeight + 1);
 });
 
+test("keeps short landscape tablet viewports unclipped with scrollable details panel", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 900, height: 500 });
+  await page.goto("./");
+
+  const metrics = await page.evaluate(() => {
+    const grid = document.querySelector(".workbench-three-column")!.getBoundingClientRect();
+    const viewport = document.querySelector(".workbench-viewport")!.getBoundingClientRect();
+    const rightShell = document.querySelector(".workbench-panel-shell--right")!.getBoundingClientRect();
+    const rightPanel = document.querySelector(".workbench-right-panel")! as HTMLElement;
+    const status = document.querySelector(".workbench-statusbar")!.getBoundingClientRect();
+    rightPanel.scrollTop = rightPanel.scrollHeight;
+    const shareButton = document.querySelector("#workbench-panel-code .share-toolbar button")?.getBoundingClientRect();
+    return {
+      gridBottom: grid.bottom,
+      viewportHeight: viewport.height,
+      rightBottom: rightShell.bottom,
+      rightHeight: rightShell.height,
+      shareBottom: shareButton?.bottom ?? null,
+      statusBottom: status.bottom,
+      windowHeight: window.innerHeight,
+    };
+  });
+
+  expect(metrics.viewportHeight).toBeGreaterThan(0);
+  expect(metrics.rightHeight).toBeGreaterThan(0);
+  expect(metrics.rightBottom).toBeLessThanOrEqual(metrics.gridBottom + 1);
+  expect(metrics.shareBottom).not.toBeNull();
+  expect(metrics.shareBottom!).toBeLessThanOrEqual(metrics.rightBottom + 1);
+  expect(metrics.statusBottom).toBeLessThanOrEqual(metrics.windowHeight + 1);
+});
+
 test("keeps narrow mobile layout free of horizontal overflow with theme and source controls usable", async ({
   page,
 }) => {
