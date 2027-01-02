@@ -86,7 +86,7 @@ jobs:
         run: cargo test --workspace --doc
 
       - name: Upload native Rust coverage to Codecov
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7
         with:
           files: ./target/coverage/rust.lcov
           disable_search: true
@@ -188,7 +188,7 @@ jobs:
 
       # Reuse the existing Node test execution; no duplicate coverage test job.
       - name: Upload Adapter Node coverage to Codecov
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7
         with:
           files: ./packages/adapter/coverage/lcov.info
           disable_search: true
